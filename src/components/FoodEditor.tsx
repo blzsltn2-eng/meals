@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Food } from '../db/db'
 import { deleteFood, saveFood } from '../db/kitchen'
 import { checkFood, type FoodDraft } from '../lib/forms'
+import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
@@ -39,9 +40,9 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
     onChange: (value: string) => setDraft((old) => ({ ...old, [key]: value })),
   })
 
-  function close() {
+  async function close() {
     const changed = JSON.stringify(draft) !== JSON.stringify(start)
-    if (!changed || window.confirm('Close without saving?')) onClose()
+    if (!changed || (await confirmDiscard())) onClose()
   }
 
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
@@ -66,7 +67,7 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
   }
 
   async function remove() {
-    if (!food || !window.confirm(`Delete ${food.name}?`)) return
+    if (!food || !(await confirmDelete(food.name))) return
     try {
       const usedIn = await deleteFood(food.id)
       if (usedIn.length > 0) showToast(`Remove it from these recipes first: ${usedIn.join(', ')}.`)

@@ -1,11 +1,20 @@
 import { useState } from 'react'
+import { BackupSheet } from '../components/BackupSheet'
 import { CalorieRing } from '../components/CalorieRing'
+import { FindFoodSheet } from '../components/FindFoodSheet'
+import { MealSheet } from '../components/MealSheet'
 import { QuickAddSheet } from '../components/QuickAddSheet'
+import { showToast } from '../components/Toast'
+import type { Meal } from '../db/db'
 import { useToday } from '../db/today'
-import { toDayKey } from '../lib/dates'
+import { fromDayKey } from '../lib/dates'
+import { macroTargets } from '../lib/energy'
 import { formatKcal } from '../lib/format'
+import { totalsFor, type Loggable } from '../lib/loggable'
+import { addTotals, formatAmount, formatSaltOfLimit } from '../lib/nutrition'
 import { MEALS } from '../meals'
-import type { QuickItem } from '../sample'
+import { SAMPLE_NOTE, SAMPLE_ON } from '../sample'
+import { useTodayKey } from '../useTodayKey'
 
 const MACROS = [
   { key: 'protein', label: 'Protein' },
@@ -13,73 +22,53 @@ const MACROS = [
   { key: 'fat', label: 'Fat' },
 ] as const
 
-export function TodayPage() {
-  const now = new Date()
-  const today = useToday(toDayKey(now))
-  const [adding, setAdding] = useState<QuickItem | null>(null)
-  const weekday = now.toLocaleDateString('en-GB', { weekday: 'long' })
-  const date = now.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+/** "Yogurt, plain, whole milk" -> "Yogurt". The sheet shows the full name. */
+const shortName = (name: string) => (name.length > 14 ? name.split(',')[0]! : name)
 
-  const tallest = today ? Math.max(today.target, ...today.week.map((day) => day.kcal)) : 1
+type Open =
+  | { sheet: 'backup' }
+  | { sheet: 'find'; meal?: Meal }
+  | { sheet: 'meal'; meal: Meal }
+  | { sheet: 'add'; item: Loggable; meal?: Meal }
+  | null
+
+export function TodayPage() {
+  const dayKey = useTodayKey()
+  const today = useToday(dayKey)
+  const [open, setOpen] = useState<Open>(null)
+  const close = () => setOpen(null)
+
+  const day = fromDayKey(dayKey)
+  const weekday = day.toLocaleDateString('en-GB', { weekday: 'long' })
+  const date = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
 
   return (
     <>
-      <header>
-        <p className="muted">{weekday}, {date}</p>
-        <h1>Today</h1>
+      <header className="split">
+        <div>
+          <p className="muted">{weekday}, {date}</p>
+          <h1>Today</h1>
+        </div>
+        <button className="chip" onClick={() => (SAMPLE_ON ? showToast(SAMPLE_NOTE) : setOpen({ sheet: 'backup' }))}>Backup</button>
       </header>
 
       {today && (
         <>
-          <section className="card hero" aria-label="Calories and nutrients">
-            <div className="hero-main">
-              <CalorieRing eaten={today.eaten} target={today.target} macros={today.macros} />
-              <div className="macros">
-                {MACROS.map(({ key, label }) => (
-                  <div key={key} style={{ '--c': `var(--${key})` } as React.CSSProperties}>
-                    <p className="macro-name">{label}</p>
-                    <p><strong>{Math.round(today.macros[key])}</strong> <span className="small">/ {today.macroTargets[key]} g</span></p>
-                    <div className="bar"><i style={{ width: `${Math.min(100, (today.macros[key] / today.macroTargets[key]) * 100)}%` }} /></div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="hero-foot">
-              <p className={Number(today.salt.replace('at least ', '')) > today.saltLimit ? 'over' : undefined}>
-                Salt {today.salt} of {today.saltLimit} g
-              </p>
-              <p className="muted">{formatKcal(today.eaten)} of {formatKcal(today.target)} kcal eaten</p>
-            </div>
-          </section>
+          <Summary today={today} />
 
           <section className="card">
             <div className="split">
-              <h2>This week</h2>
-              <p className="muted big">
-                {formatKcal(Math.abs(today.weekLeft))} kcal {today.weekLeft < 0 ? 'over' : 'left'}
-              </p>
+              <h2>Quick add</h2>
+              <button className="text-button" onClick={() => setOpen({ sheet: 'find' })}>Search all</button>
             </div>
-            <ol className="week">
-              {today.week.map((day) => (
-                <li key={day.label} className={day.status}>
-                  <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
-                  {day.label}
-                  <span className="sr-only">{day.status === 'future' ? '' : `: ${formatKcal(day.kcal)} kcal`}</span>
-                </li>
-              ))}
-            </ol>
-          </section>
-
-          <section className="card">
-            <h2>Quick add</h2>
             {today.quickAdd.length === 0 ? (
               <p className="muted">The foods you use most will appear here.</p>
             ) : (
               <div className="pills">
                 {today.quickAdd.map((item) => (
-                  <button key={item.name} onClick={() => setAdding(item)}>
-                    {item.name}
-                    <span className="muted">{formatKcal(item.kcal)} kcal</span>
+                  <button key={`${item.kind}:${item.id}`} onClick={() => setOpen({ sheet: 'add', item })}>
+                    <span className="pill-name">{shortName(item.name)}</span>
+                    <span className="muted">{formatAmount(totalsFor(item, item.serving).kcal, 'kcal')}</span>
                   </button>
                 ))}
               </div>
@@ -90,14 +79,19 @@ export function TodayPage() {
             <h2>Today’s meals</h2>
             <ul className="marked-list">
               {MEALS.map(({ id, label }) => {
-                const meal = today.meals[id]
+                const entries = today.entries.filter((entry) => entry.meal === id)
+                const names = entries.map((entry, index) => (index === 0 ? entry.name : entry.name.toLocaleLowerCase()))
                 return (
                   <li key={id} style={{ '--c': `var(--${id})` } as React.CSSProperties}>
-                    <div>
-                      <p className="marked-title">{label}</p>
-                      <p className="muted">{meal ? meal.names.join(', ') : 'Nothing logged yet'}</p>
-                    </div>
-                    <p className="row-value">{meal?.kcal ?? '–'}</p>
+                    <button onClick={() => setOpen({ sheet: 'meal', meal: id })}>
+                      <span>
+                        <span className="marked-title">{label}</span>
+                        <span className="muted">{names.join(', ') || 'Nothing logged yet'}</span>
+                      </span>
+                      <span className="row-value">
+                        {entries.length ? formatAmount(addTotals(entries.map((entry) => entry.totals)).kcal, 'kcal') : '–'}
+                      </span>
+                    </button>
                   </li>
                 )
               })}
@@ -109,9 +103,72 @@ export function TodayPage() {
             <p className="muted big">{today.plannedSport?.detail ?? 'Nothing planned'}</p>
           </section>
 
-          {adding && <QuickAddSheet item={adding} today={today} onClose={() => setAdding(null)} />}
+          {open?.sheet === 'find' && (
+            <FindFoodSheet items={today.items} onClose={close} onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} />
+          )}
+          {open?.sheet === 'add' && (
+            <QuickAddSheet item={open.item} today={today} date={dayKey} startMeal={open.meal} onClose={close} />
+          )}
+          {open?.sheet === 'meal' && (
+            <MealSheet
+              title={MEALS.find((meal) => meal.id === open.meal)!.label}
+              entries={today.entries.filter((entry) => entry.meal === open.meal)}
+              onAdd={() => setOpen({ sheet: 'find', meal: open.meal })} onClose={close}
+            />
+          )}
         </>
       )}
+      {open?.sheet === 'backup' && <BackupSheet onClose={close} />}
+    </>
+  )
+}
+
+function Summary({ today }: { today: NonNullable<ReturnType<typeof useToday>> }) {
+  const { eaten, target } = today
+  const goals = macroTargets(target)
+  const tallest = Math.max(target, ...today.week.map((day) => day.kcal))
+
+  return (
+    <>
+      <section className="card hero" aria-label="Calories and nutrients">
+        <div className="hero-main">
+          <CalorieRing
+            eaten={eaten.kcal.known} target={target}
+            macros={{ protein: eaten.protein.known, carbs: eaten.carbs.known, fat: eaten.fat.known }}
+          />
+          <div className="macros">
+            {MACROS.map(({ key, label }) => (
+              <div key={key} style={{ '--c': `var(--${key})` } as React.CSSProperties}>
+                <p className="macro-name">{label}</p>
+                <p><strong>{formatAmount(eaten[key], '').trim()}</strong> <span className="small">/ {goals[key]} g</span></p>
+                <div className="bar"><i style={{ width: `${Math.min(100, (eaten[key].known / goals[key]) * 100)}%` }} /></div>
+              </div>
+            ))}
+          </div>
+        </div>
+        <div className="hero-foot">
+          <p className={eaten.salt.known > today.saltLimit ? 'over' : undefined}>
+            {formatSaltOfLimit(eaten.salt, today.saltLimit).replace('salt', 'Salt')}
+          </p>
+          <p className="muted">{formatAmount(eaten.kcal, '').trim()} of {formatKcal(target)} kcal eaten</p>
+        </div>
+      </section>
+
+      <section className="card">
+        <div className="split">
+          <h2>This week</h2>
+          <p className="muted big">{formatKcal(Math.abs(today.weekLeft))} kcal {today.weekLeft < 0 ? 'over' : 'left'}</p>
+        </div>
+        <ol className="week">
+          {today.week.map((day) => (
+            <li key={day.label} className={day.status}>
+              <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
+              {day.label}
+              <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? ': nothing logged' : `: ${formatKcal(day.kcal)} kcal`}</span>
+            </li>
+          ))}
+        </ol>
+      </section>
     </>
   )
 }

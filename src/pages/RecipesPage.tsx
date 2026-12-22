@@ -9,7 +9,7 @@ import { useKitchen } from '../db/kitchen'
 import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
 import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes, type SortBy } from '../lib/recipeList'
-import { SAMPLE_ON, sampleRecipes, type RecipeRow } from '../sample'
+import { SAMPLE_NOTE, SAMPLE_ON, sampleRecipes, type RecipeRow } from '../sample'
 import { useRoute } from '../useRoute'
 
 const SORTS: { id: SortBy; label: string }[] = [
@@ -66,7 +66,7 @@ export function RecipesPage() {
     : onFoods ? foodList.map(foodRow) : recipes.map((recipe) => recipeRow(recipe, foods))
   const groups = arrangeRecipes(rows, search, sortBy)
 
-  const openItem = (item: Open) => (SAMPLE_ON ? showToast('This is sample data. Remove ?sample from the address to use the app.') : setOpen(item))
+  const openItem = (item: Open) => (SAMPLE_ON ? showToast(SAMPLE_NOTE) : setOpen(item))
   const close = () => setOpen(null)
   const openRecipe = open?.kind === 'food' ? undefined : recipes.find((recipe) => recipe.id === open?.id)
   const openFood = open?.kind === 'food' && open.id ? foods.get(open.id) : undefined
@@ -107,6 +107,7 @@ export function RecipesPage() {
       <button className="btn soft accent" onClick={() => openItem({ kind: onFoods ? 'food' : 'edit-recipe' })}>
         {onFoods ? '+ New food' : '+ New recipe'}
       </button>
+      {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change.</p>}
 
       {open?.kind === 'food' && (
         <FoodEditor key={open.id} food={openFood} categories={categoriesOf(foodList)} onClose={close} />

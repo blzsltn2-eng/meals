@@ -41,7 +41,8 @@ export function scaleTotals(totals: Totals, factor: number): Totals {
 
 /** "3.2 g", "at least 3.2 g" when something is missing, or "unknown". */
 export function formatAmount(amount: Amount, unit: string, decimals = 0): string {
-  if (!amount.complete && amount.known === 0) return 'unknown'
+  // 'At least 0.0 g' would tell you nothing.
+  if (!amount.complete && Number(amount.known.toFixed(decimals)) === 0) return 'unknown'
   const number = amount.known.toLocaleString('en-GB', { minimumFractionDigits: decimals, maximumFractionDigits: decimals })
   const text = `${number} ${unit}`
   return amount.complete ? text : `at least ${text}`
@@ -51,6 +52,12 @@ export function formatAmount(amount: Amount, unit: string, decimals = 0): string
 export function formatSalt(salt: Amount): string {
   const text = formatAmount(salt, 'g', 1)
   return text === 'unknown' ? 'salt unknown' : `${text} salt`
+}
+
+/** "salt 3.2 of 5 g", or just "salt unknown". */
+export function formatSaltOfLimit(salt: Amount, limitG: number): string {
+  const text = formatAmount(salt, 'g', 1)
+  return text === 'unknown' ? 'salt unknown' : `salt ${text.replace(' g', '')} of ${limitG} g`
 }
 
 /** Food databases list sodium in mg; labels show salt in g. Salt = sodium x 2.5. */

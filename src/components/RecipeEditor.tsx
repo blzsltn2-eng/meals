@@ -5,6 +5,7 @@ import { checkRecipe, type RecipeDraft } from '../lib/forms'
 import { parseDecimal } from '../lib/numbers'
 import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes } from '../lib/recipeList'
+import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
 import { FoodEditor } from './FoodEditor'
 import { NutrientList } from './NutrientList'
@@ -54,9 +55,9 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
     setSearch('')
   }
 
-  function close() {
+  async function close() {
     const changed = JSON.stringify(draft) !== JSON.stringify(start)
-    if (!changed || window.confirm('Close without saving?')) onClose()
+    if (!changed || (await confirmDiscard())) onClose()
   }
 
   async function save(event: React.SubmitEvent<HTMLFormElement>) {
@@ -80,7 +81,7 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
   }
 
   async function remove() {
-    if (!recipe || !window.confirm(`Delete ${recipe.name}?`)) return
+    if (!recipe || !(await confirmDelete(recipe.name))) return
     try {
       await deleteRecipe(recipe.id)
       onDeleted?.()

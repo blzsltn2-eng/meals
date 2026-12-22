@@ -225,6 +225,7 @@ legend { margin-bottom: 5px; padding: 0; }
   font-weight: 600;
   text-align: left;
 }
+.btn.danger-fill { background: var(--error); color: #3a0d08; font-weight: 700; }
 .btn.danger { background: none; color: var(--error); }
 .nutrients { margin: 6px 0 0; }
 .nutrients div { display: flex; justify-content: space-between; gap: 12px; padding: 6px 0; }
@@ -232,7 +233,16 @@ legend { margin-bottom: 5px; padding: 0; }
 .nutrients dt { font-size: 0.9375rem; }
 .nutrients dd { margin: 0; font-weight: 600; }
 
+.results { display: grid; align-content: start; height: 46dvh; overflow-y: auto; overscroll-behavior: contain; }
+.results .match + .match { border-top: 1px solid var(--neutral); }
+.match .muted { flex: none; }
+.entries li { display: grid; grid-template-columns: 1fr auto 44px; align-items: center; gap: 6px; min-height: 56px; font-weight: 600; }
+.entries li + li { border-top: 1px solid var(--neutral); }
+.entries .muted { display: block; font-weight: 450; }
+
 /* ---- Today ---- */
+.chip { min-height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--card); color: var(--muted); font-size: 0.875rem; }
+.text-button { margin: -12px -8px; padding: 12px 8px; border: 0; background: none; color: var(--mint); font-size: 0.875rem; font-weight: 600; }
 .hero { background: var(--hero); padding-bottom: 12px; }
 .hero .muted { color: #b3c6bb; }
 .hero-main { display: grid; grid-template-columns: minmax(110px, 140px) 1fr; align-items: center; gap: 16px; }
@@ -280,13 +290,30 @@ legend { margin-bottom: 5px; padding: 0; }
   font-weight: 650;
   line-height: 1.2;
 }
+.pill-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pills .muted { font-size: 0.75rem; font-weight: 450; }
 
 .marked-list { display: grid; gap: 14px; }
 .marked-list li { display: flex; align-items: center; gap: 12px; }
+.marked-list li > button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 0;
+  /* A taller tap area without moving the layout */
+  margin: -5px 0;
+  padding: 5px 0;
+  border: 0;
+  background: none;
+  text-align: left;
+}
+.marked-list button > span:first-child { min-width: 0; }
+.marked-list button .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .marked-list li::before { content: ''; flex: none; width: 6px; height: 36px; border-radius: 3px; background: var(--c); }
 .marked-list li > div { flex: 1; min-width: 0; }
-.marked-title { color: var(--c); font-weight: 600; }
+.marked-title { display: block; color: var(--c); font-weight: 600; }
 
 /* ---- Plan ---- */
 .month-nav { display: flex; gap: 6px; }
@@ -359,6 +386,7 @@ html:has(.sheet[open]) { overflow: hidden; }
 .meal-choice [aria-pressed='true'] { background: var(--mint-dim); }
 .actions { display: grid; grid-template-columns: 118px 1fr; gap: 8px; }
 
+.actions.even { grid-template-columns: 1fr 1fr; }
 .week-plan { border-top: 1px solid var(--neutral); margin-top: -8px; }
 .week-plan li { display: flex; align-items: center; min-height: 61px; padding: 4px 0; }
 .week-plan li + li { border-top: 1px solid var(--neutral); }

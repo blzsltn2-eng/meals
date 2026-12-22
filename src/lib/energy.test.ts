@@ -35,6 +35,7 @@ test('only the chosen share of a workout reaches the weekly budget', () => {
   expect(credit).toBe(200)
   expect(weekBudget(2000, 9000, [credit])).toEqual({ budget: 14200, left: 5200 })
   expect(weekBudget(2000, 15000, []).left).toBe(-1000)
+  expect(weekBudget(2000, 3000, [], 6).left).toBe(9000)
 })
 
 test('macro targets add up to roughly the calorie target', () => {
@@ -47,6 +48,8 @@ test('weekly chart colours', () => {
   const today = '2026-12-22'
   expect(dayStatus('2026-12-21', today, 1900, 2000)).toBe('ok')
   expect(dayStatus('2026-12-21', today, 2100, 2000)).toBe('over')
+  expect(dayStatus('2026-12-21', today, 0, 2000)).toBe('not-logged')
+  expect(dayStatus(today, today, 0, 2000)).toBe('today')
   expect(dayStatus(today, today, 900, 2000)).toBe('today')
   expect(dayStatus(today, today, 2001, 2000)).toBe('over')
   expect(dayStatus('2026-12-23', today, 0, 2000)).toBe('future')

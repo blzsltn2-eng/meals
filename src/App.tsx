@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { ConfirmHost } from './components/Confirm'
 import { TabBar } from './components/TabBar'
 import { Toast } from './components/Toast'
 import { PlanPage } from './pages/PlanPage'
@@ -30,6 +31,7 @@ export function App() {
         <Page />
       </main>
       <TabBar active={tab} />
+      <ConfirmHost />
       <Toast />
     </>
   )

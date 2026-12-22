@@ -18,3 +18,9 @@ A private, offline-first app for phones. All data stays in the browser on your d
 
 `design/` holds the mockups. While developing, open <http://localhost:5173/?sample#/today>
 to fill every screen with their example numbers. Sample data is never saved.
+
+## Food data
+
+`src/db/starterFoods.json` comes from USDA FoodData Central (public domain): Foundation
+Foods, April 2026, plus SR Legacy for foods missing there. `fdcId` is the USDA number of
+each food. Usual portion weights are our own estimates.

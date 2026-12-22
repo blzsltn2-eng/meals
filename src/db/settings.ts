@@ -6,6 +6,8 @@ export const DEFAULT_SETTINGS: Settings = {
   dailyKcal: 2000,
   saltLimitG: 5,
   sportPercent: 50,
+  hasStarterFoods: false,
+  lastBackupAt: null,
 }
 
 export async function getSettings(): Promise<Settings> {

@@ -3,6 +3,8 @@ import type { Nutrients, Totals } from '../lib/nutrition'
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
 
+export type ItemKind = 'food' | 'recipe'
+
 export interface Food {
   id: string
   name: string
@@ -31,10 +33,14 @@ export interface LogEntry {
   /** Local day, 'YYYY-MM-DD'. */
   date: string
   meal: Meal
+  /** What was logged; used to suggest foods you eat often. It may be deleted later. */
+  item: { kind: ItemKind; id: string }
   name: string
   amountLabel: string
   /** A copy made when logging, so later edits to a food or recipe don't change past days. */
   totals: Totals
+  /** Meal-prep portions this used up, given back if the entry is removed. */
+  fromPrep: number
   createdAt: number
 }
 
@@ -43,6 +49,9 @@ export interface Settings {
   dailyKcal: number
   saltLimitG: number
   sportPercent: number
+  /** False until the starter foods were added once, so deleted ones don't come back. */
+  hasStarterFoods: boolean
+  lastBackupAt: number | null
 }
 
 export const db = new Dexie('fitness-meal-planner') as Dexie & {

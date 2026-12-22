@@ -1,54 +1,62 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, startOfWeek } from '../lib/dates'
-import { dayStatus, macroTargets, weekBudget } from '../lib/energy'
-import { formatKcal } from '../lib/format'
-import { addTotals, type Amount } from '../lib/nutrition'
-import { SAMPLE_ON, sampleToday, type TodayData } from '../sample'
-import { db, type LogEntry, type Meal } from './db'
+import { dayStatus, weekBudget, type DayStatus } from '../lib/energy'
+import { fromFood, fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
+import { addTotals, type Totals } from '../lib/nutrition'
+import { SAMPLE_ON, sampleToday } from '../sample'
+import { db, type LogEntry } from './db'
 import { getSettings } from './settings'
+import { starterId } from './starterFoods'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** The number without a unit, but still honest about missing values. */
-function partial(amount: Amount, text: string): string {
-  if (amount.complete) return text
-  return amount.known === 0 ? 'unknown' : `at least ${text}`
+/** Egg, oats, coffee, yogurt, banana, apple, bread, whole milk, olive oil. */
+const BASICS = [748967, 2346396, 171890, 2259793, 1105314, 1750341, 172688, 746782, 171413].map(starterId)
+
+export interface TodayData {
+  target: number
+  saltLimit: number
+  eaten: Totals
+  entries: LogEntry[]
+  weekLeft: number
+  week: { label: string; kcal: number; status: DayStatus }[]
+  quickAdd: Loggable[]
+  /** Everything that can be logged, for the search. */
+  items: Loggable[]
+  plannedSport: { title: string; detail: string } | null
 }
 
 export async function getToday(today: string): Promise<TodayData> {
-  const settings = await getSettings()
   const monday = startOfWeek(today)
-  const entries = await db.logEntries.where('date').between(monday, addDays(monday, 6), true, true).sortBy('createdAt')
+  const [settings, foodList, recipes, recent] = await Promise.all([
+    getSettings(),
+    db.foods.toArray(),
+    db.recipes.toArray(),
+    db.logEntries.where('date').between(addDays(today, -60), addDays(monday, 6), true, true).sortBy('createdAt'),
+  ])
+  const foods = new Map(foodList.map((food) => [food.id, food]))
+  const items = [...recipes.map((recipe) => fromRecipe(recipe, foods)), ...foodList.map(fromFood)]
 
   const sum = (list: LogEntry[]) => addTotals(list.map((entry) => entry.totals))
-  const todays = entries.filter((entry) => entry.date === today)
-  const eaten = sum(todays)
+  const entries = recent.filter((entry) => entry.date === today)
 
-  const meal = (id: Meal) => {
-    const list = todays.filter((entry) => entry.meal === id)
-    if (list.length === 0) return null
-    const { kcal } = sum(list)
-    return {
-      names: list.map((entry) => entry.name),
-      kcal: kcal.complete || kcal.known > 0 ? `${partial(kcal, formatKcal(kcal.known))} kcal` : 'unknown',
-    }
-  }
+  const week = WEEKDAYS.map((label, index) => {
+    const day = addDays(monday, index)
+    const { known } = sum(recent.filter((entry) => entry.date === day)).kcal
+    return { label, kcal: known, status: dayStatus(day, today, known, settings.dailyKcal) }
+  })
+  const eatenThisWeek = week.reduce((total, day) => total + day.kcal, 0)
+  const daysThatCount = week.filter((day) => day.status !== 'not-logged').length
 
   return {
     target: settings.dailyKcal,
-    eaten: eaten.kcal.known,
-    macros: { protein: eaten.protein.known, carbs: eaten.carbs.known, fat: eaten.fat.known },
-    macroTargets: macroTargets(settings.dailyKcal),
-    salt: partial(eaten.salt, eaten.salt.known.toFixed(1)),
     saltLimit: settings.saltLimitG,
-    weekLeft: weekBudget(settings.dailyKcal, sum(entries).kcal.known, []).left,
-    week: WEEKDAYS.map((label, index) => {
-      const day = addDays(monday, index)
-      const { known } = sum(entries.filter((entry) => entry.date === day)).kcal
-      return { label, kcal: known, status: dayStatus(day, today, known, settings.dailyKcal) }
-    }),
-    quickAdd: [],
-    meals: { breakfast: meal('breakfast'), lunch: meal('lunch'), dinner: meal('dinner'), snacks: meal('snacks') },
+    eaten: sum(entries),
+    entries,
+    weekLeft: weekBudget(settings.dailyKcal, eatenThisWeek, [], daysThatCount).left,
+    week,
+    quickAdd: pickQuickAdd(items, recent.map((entry) => entry.item), BASICS),
+    items,
     plannedSport: null,
   }
 }

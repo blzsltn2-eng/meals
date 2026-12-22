@@ -1,0 +1,64 @@
+import type { Food, ItemKind, Recipe } from '../db/db'
+import { scaleTotals, totalsForGrams, type Totals } from './nutrition'
+import { recipePortion } from './recipe'
+
+/** A food or recipe in the one shape that logging needs. */
+export interface Loggable {
+  kind: ItemKind
+  id: string
+  name: string
+  category: string
+  createdAt: number
+  /** Nutrition of one unit: a recipe portion, or 1 g of a food. */
+  perUnit: Totals
+  /** Units in a usual serving: 1 portion, or the food's usual grams (100 if not set). */
+  serving: number
+  /** Whether `serving` is a real portion we can call "1 portion". */
+  hasPortion: boolean
+  portionsLeft: number
+}
+
+export function fromFood(food: Food): Loggable {
+  return {
+    kind: 'food', id: food.id, name: food.name, category: food.category, createdAt: food.createdAt,
+    perUnit: totalsForGrams(food.per100g, 1),
+    serving: food.portionGrams ?? 100,
+    hasPortion: food.portionGrams !== null,
+    portionsLeft: 0,
+  }
+}
+
+export function fromRecipe(recipe: Recipe, foods: Map<string, Food>): Loggable {
+  return {
+    kind: 'recipe', id: recipe.id, name: recipe.name, category: recipe.category, createdAt: recipe.createdAt,
+    perUnit: recipePortion(recipe, foods),
+    serving: 1,
+    hasPortion: true,
+    portionsLeft: recipe.portionsLeft,
+  }
+}
+
+export const totalsFor = (item: Loggable, amount: number): Totals => scaleTotals(item.perUnit, amount)
+
+export function amountLabel(kind: ItemKind, amount: number): string {
+  const number = Number(amount.toFixed(1))
+  if (kind === 'food') return `${number} g`
+  return `${number} ${number <= 1 ? 'portion' : 'portions'}`
+}
+
+/**
+ * Picks the quick-add buttons: what you log most often first, then cooked meals
+ * waiting to be eaten, then the given everyday basics to fill the gaps.
+ */
+export function pickQuickAdd(
+  items: Loggable[], recentlyLogged: { kind: ItemKind; id: string }[], basics: string[], count = 9,
+): Loggable[] {
+  const uses = new Map<string, number>()
+  for (const { kind, id } of recentlyLogged) uses.set(`${kind}:${id}`, (uses.get(`${kind}:${id}`) ?? 0) + 1)
+  const useCount = (item: Loggable) => uses.get(`${item.kind}:${item.id}`) ?? 0
+
+  const often = items.filter((item) => useCount(item) > 0).sort((a, b) => useCount(b) - useCount(a) || a.name.localeCompare(b.name))
+  const prepped = items.filter((item) => item.portionsLeft > 0)
+  const rest = basics.flatMap((id) => items.filter((item) => item.id === id))
+  return [...new Set([...often, ...prepped, ...rest])].slice(0, count)
+}

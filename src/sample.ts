@@ -1,5 +1,7 @@
-import type { Meal } from './db/db'
-import type { DayStatus, MacroTargets } from './lib/energy'
+import type { LogEntry, Meal } from './db/db'
+import type { TodayData } from './db/today'
+import type { Loggable } from './lib/loggable'
+import type { Totals } from './lib/nutrition'
 
 /**
  * The numbers from the mockups in /design, so the finished look can be checked
@@ -8,39 +10,39 @@ import type { DayStatus, MacroTargets } from './lib/energy'
  */
 export const SAMPLE_ON = import.meta.env.DEV && new URLSearchParams(globalThis.location?.search).has('sample')
 
-export interface TodayData {
-  target: number
-  eaten: number
-  macros: MacroTargets
-  macroTargets: MacroTargets
-  /** Already formatted, because it can be "at least 3.2" or "unknown". */
-  salt: string
-  saltLimit: number
-  weekLeft: number
-  week: { label: string; kcal: number; status: DayStatus }[]
-  quickAdd: QuickItem[]
-  meals: Record<Meal, { names: string[]; kcal: string } | null>
-  plannedSport: { title: string; detail: string } | null
-}
-
-export interface QuickItem {
-  name: string
-  kcal: number
-  salt: number | null
-  portionsLeft: number | null
-}
-
-const quick = (name: string, kcal: number, salt: number, portionsLeft: number | null = null): QuickItem => ({
-  name, kcal, salt, portionsLeft,
+const totals = (kcal: number, protein: number, carbs: number, fat: number, salt: number): Totals => ({
+  kcal: { known: kcal, complete: true },
+  protein: { known: protein, complete: true },
+  carbs: { known: carbs, complete: true },
+  fat: { known: fat, complete: true },
+  salt: { known: salt, complete: true },
 })
+
+const quick = (name: string, kcal: number, salt: number, portionsLeft = 0): Loggable => ({
+  kind: 'recipe', id: name, name, category: '', createdAt: 0, perUnit: totals(kcal, 0, 0, 0, salt),
+  serving: 1, hasPortion: true, portionsLeft,
+})
+
+const entry = (meal: Meal, name: string, kcal: number): LogEntry => ({
+  id: name, date: '2026-12-22', meal, item: { kind: 'recipe', id: name }, name, amountLabel: '1 portion',
+  totals: totals(kcal, 0, 0, 0, 0), fromPrep: 0, createdAt: 0,
+})
+
+const sampleQuickAdd = [
+  quick('Chili', 420, 1.1, 4), quick('Oats', 350, 0.3), quick('Coffee', 40, 0.1),
+  quick('Eggs', 160, 0.4), quick('Yogurt', 130, 0.2), quick('Banana', 105, 0),
+  quick('Chicken rice', 520, 0.9, 4), quick('Apple', 80, 0), quick('Protein shake', 180, 0.2),
+]
 
 export const sampleToday: TodayData = {
   target: 2200,
-  eaten: 1450,
-  macros: { protein: 90, carbs: 160, fat: 50 },
-  macroTargets: { protein: 140, carbs: 240, fat: 75 },
-  salt: '3.2',
   saltLimit: 5,
+  eaten: totals(1450, 90, 160, 50, 3.2),
+  entries: [
+    entry('breakfast', 'Oats', 350), entry('breakfast', 'Coffee', 40),
+    entry('lunch', 'Chicken rice', 520), entry('lunch', 'Apple', 80),
+    entry('snacks', 'Protein shake', 180), entry('snacks', 'Yogurt', 130), entry('snacks', 'Nuts', 150),
+  ],
   weekLeft: 6900,
   week: [
     { label: 'Mon', kcal: 2100, status: 'ok' },
@@ -51,17 +53,8 @@ export const sampleToday: TodayData = {
     { label: 'Sat', kcal: 0, status: 'future' },
     { label: 'Sun', kcal: 0, status: 'future' },
   ],
-  quickAdd: [
-    quick('Chili', 420, 1.1, 4), quick('Oats', 350, 0.3), quick('Coffee', 40, 0.1),
-    quick('Eggs', 160, 0.4), quick('Yogurt', 130, 0.2), quick('Banana', 105, 0),
-    quick('Chicken rice', 520, 0.9, 4), quick('Apple', 80, 0), quick('Protein shake', 180, 0.2),
-  ],
-  meals: {
-    breakfast: { names: ['Oats', 'coffee'], kcal: '390 kcal' },
-    lunch: { names: ['Chicken rice', 'apple'], kcal: '600 kcal' },
-    dinner: null,
-    snacks: { names: ['Protein shake', 'yogurt', 'nuts'], kcal: '460 kcal' },
-  },
+  quickAdd: sampleQuickAdd,
+  items: sampleQuickAdd,
   plannedSport: { title: 'Sat: swimming', detail: '1 hr planned' },
 }
 
@@ -118,3 +111,5 @@ export const sampleActivities = [
 ]
 
 export const sampleWeights = [87, 86.45, 86.2, 85.5, 85]
+
+export const SAMPLE_NOTE = 'This is sample data. Remove ?sample from the address to use the app.'

@@ -62,9 +62,13 @@ export interface WeekBudget {
   left: number
 }
 
-/** `credits` are finished workouts only; planned sport must not be passed in. */
-export function weekBudget(dailyKcal: number, eatenKcal: number, credits: number[]): WeekBudget {
-  const budget = dailyKcal * 7 + credits.reduce((sum, credit) => sum + credit, 0)
+/**
+ * `credits` are finished workouts only; planned sport must not be passed in.
+ * `days` leaves out past days without any log: a day you forgot to log would
+ * otherwise look like a day of fasting and hand its calories to the rest of the week.
+ */
+export function weekBudget(dailyKcal: number, eatenKcal: number, credits: number[], days = 7): WeekBudget {
+  const budget = dailyKcal * days + credits.reduce((sum, credit) => sum + credit, 0)
   return { budget, left: budget - eatenKcal }
 }
 
@@ -80,11 +84,12 @@ export function macroTargets(dailyKcal: number): MacroTargets {
   return { protein: grams(0.25, 4), carbs: grams(0.45, 4), fat: grams(0.3, 9) }
 }
 
-export type DayStatus = 'ok' | 'over' | 'today' | 'future'
+export type DayStatus = 'ok' | 'over' | 'today' | 'future' | 'not-logged'
 
 /** Colour of a day in the weekly chart. Going over shows immediately, even today. */
 export function dayStatus(day: string, today: string, eatenKcal: number, dailyKcal: number): DayStatus {
   if (day > today) return 'future'
   if (eatenKcal > dailyKcal) return 'over'
-  return day === today ? 'today' : 'ok'
+  if (day === today) return 'today'
+  return eatenKcal === 0 ? 'not-logged' : 'ok'
 }
