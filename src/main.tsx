@@ -17,3 +17,6 @@ createRoot(document.getElementById('root')!).render(
 registerApp()
 Promise.all([addStarterFoods(), addStarterActivities()])
   .catch(() => showToast("Couldn't add the starter lists. Reopen the app to try again."))
+
+// Ask the browser not to clear our data when the phone runs low on space. It may say no.
+void navigator.storage?.persist?.().catch(() => false)
