@@ -6,6 +6,8 @@ interface Question {
   detail?: string
   yes: string
   no: string
+  /** True when "yes" loses nothing, so the button isn't red. */
+  safe?: boolean
   answer: (yes: boolean) => void
 }
 
@@ -49,7 +51,7 @@ export function ConfirmHost() {
     <Sheet title={question.title} detail={question.detail} onClose={() => reply(false)}>
       <div className="actions even">
         <button className="btn neutral" onClick={() => reply(false)}>{question.no}</button>
-        <button className="btn danger-fill" onClick={() => reply(true)}>{question.yes}</button>
+        <button className={question.safe ? 'btn primary' : 'btn danger-fill'} onClick={() => reply(true)}>{question.yes}</button>
       </div>
     </Sheet>
   )

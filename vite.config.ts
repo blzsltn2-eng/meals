@@ -1,8 +1,32 @@
 import react from '@vitejs/plugin-react'
 import { defineConfig } from 'vite'
+import { VitePWA } from 'vite-plugin-pwa'
 
 export default defineConfig({
-  plugins: [react()],
+  plugins: [
+    react(),
+    VitePWA({
+      registerType: 'prompt',
+      // Everything the app needs is stored on the first visit, so it works offline.
+      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'] },
+      manifest: {
+        id: './',
+        name: 'Fitness and meals',
+        short_name: 'Meals',
+        description: 'Private meal planning and fitness tracking. All data stays on your device.',
+        start_url: './',
+        scope: './',
+        display: 'standalone',
+        background_color: '#0f1412',
+        theme_color: '#0f1412',
+        icons: [
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
+        ],
+      },
+    }),
+  ],
   // Relative asset paths, so the build also works in a sub-folder such as
   // https://<name>.github.io/<repo>/
   base: './',
