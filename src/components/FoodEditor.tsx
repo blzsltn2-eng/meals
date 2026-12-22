@@ -120,9 +120,9 @@ export function FoodEditor({ food, startName = '', startDraft, scanned, foods, c
     <Sheet title={food ? 'Edit food' : 'New food'} onClose={close}>
       <form className="form" noValidate onSubmit={save}>
         {scanned && (
-          <p className={scanned.found ? 'small muted' : 'small over'}>
+          <p className="small over">
             {scanned.found
-              ? 'From Open Food Facts, which is written by volunteers. Compare the values with the label before you save. Empty means unknown.'
+              ? 'From Open Food Facts. Volunteers fill it in and recipes change, so the numbers can be off. If the label says something else, the label is right. Empty means unknown.'
               : 'No details found for this barcode. Copy the values from the label; next time you scan it, the app will know it.'}
             {' '}Barcode: {scanned.barcode}.
           </p>

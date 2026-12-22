@@ -20,6 +20,26 @@ function number(value: unknown): number | null {
 }
 const asText = (value: number | null, decimals = 2) => (value === null ? '' : String(Number(value.toFixed(decimals))))
 
+/** Languages a product name may be in when there is no English one, the phone's own first. */
+const nameLanguages = () => [...new Set([
+  ...(globalThis.navigator?.languages ?? []).map((language) => language.slice(0, 2).toLowerCase()),
+  'de', 'fr', 'it', 'es', 'nl', 'pl', 'hu', 'ro',
+])]
+
+const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
+
+/** Volunteers fill in different fields, so try them from best to worst. The app is in English, so English goes first. */
+function productName(product: Record<string, unknown>): string {
+  const category = Array.isArray(product.categories_tags) ? words(product.categories_tags.at(-1)) : ''
+  const keys = [
+    'product_name_en', 'product_name', 'generic_name_en',
+    ...nameLanguages().map((language) => `product_name_${language}`), 'generic_name',
+  ]
+  return keys.map((key) => words(product[key])).find(Boolean)
+    // 'en:canned-common-beans' -> 'Canned common beans'
+    ?? (category.startsWith('en:') ? category.charAt(3).toUpperCase() + category.slice(4).replaceAll('-', ' ') : '')
+}
+
 /** Turns an Open Food Facts product into a filled-in food form. Anything missing stays empty, which means unknown. */
 export function draftFromProduct(product: Record<string, unknown>): FoodDraft {
   const values = (typeof product.nutriments === 'object' && product.nutriments !== null ? product.nutriments : {}) as Record<string, unknown>
@@ -28,8 +48,7 @@ export function draftFromProduct(product: Record<string, unknown>): FoodDraft {
   const sodium = number(values.sodium_100g)
   const salt = number(values.salt_100g) ?? (sodium === null ? null : sodium * 2.5)
 
-  const words = (value: unknown) => (typeof value === 'string' ? value.trim() : '')
-  const name = words(product.product_name) || words(product.product_name_en)
+  const name = productName(product)
   const brand = words(product.brands).split(',')[0]!.trim()
   const withBrand = brand && !name.toLocaleLowerCase().includes(brand.toLocaleLowerCase()) ? [name, brand].filter(Boolean).join(', ') : name
 
@@ -53,7 +72,10 @@ export function draftFromProduct(product: Record<string, unknown>): FoodDraft {
  * barcode is sent. Returns null if it isn't there; throws if we can't ask.
  */
 export async function lookUpBarcode(barcode: string): Promise<FoodDraft | null> {
-  const fields = 'product_name,product_name_en,brands,serving_quantity,serving_quantity_unit,nutriments'
+  const fields = [
+    'product_name', 'product_name_en', 'generic_name', 'generic_name_en', ...nameLanguages().map((language) => `product_name_${language}`),
+    'categories_tags', 'brands', 'serving_quantity', 'serving_quantity_unit', 'nutriments',
+  ].join(',')
   const response = await fetch(`https://world.openfoodfacts.org/api/v2/product/${barcode}.json?fields=${fields}`, {
     referrerPolicy: 'no-referrer', credentials: 'omit', signal: AbortSignal.timeout(15_000),
   })

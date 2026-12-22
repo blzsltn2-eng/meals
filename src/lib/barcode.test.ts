@@ -25,3 +25,15 @@ test('uses kJ and sodium when needed, and leaves missing values unknown', () => 
   expect(draft).toMatchObject({ name: 'Miso', kcal: '200', salt: '12', fat: '0', protein: '', carbs: '', portionGrams: '' })
   expect(draftFromProduct({}).kcal).toBe('')
 })
+
+test('finds a name in other fields when the main one is empty', () => {
+  // As Open Food Facts had it for a can of Bonduelle kidney beans.
+  const beans = {
+    product_name: '', product_name_en: '', generic_name: 'Cooked kidney beans', generic_name_en: 'Cooked kidney beans',
+    product_name_it: 'Fagioli rossi 4/4', brands: 'Bonduelle', categories_tags: ['en:canned-legumes', 'en:canned-common-beans'],
+  }
+  expect(draftFromProduct(beans).name).toBe('Cooked kidney beans, Bonduelle')
+  expect(draftFromProduct({ ...beans, generic_name: '', generic_name_en: '' }).name).toBe('Fagioli rossi 4/4, Bonduelle')
+  expect(draftFromProduct({ brands: 'Bonduelle', categories_tags: beans.categories_tags }).name).toBe('Canned common beans, Bonduelle')
+  expect(draftFromProduct({ brands: 'Bonduelle' }).name).toBe('Bonduelle')
+})
