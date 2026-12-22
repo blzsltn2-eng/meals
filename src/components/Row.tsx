@@ -3,17 +3,22 @@ interface Props {
   detail?: string
   value?: React.ReactNode
   accent?: boolean
+  /** Makes the whole card a button. */
+  onClick?: () => void
 }
 
 /** A card with a title on the left and one value on the right. */
-export function Row({ title, detail, value, accent }: Props) {
-  return (
-    <div className="card row">
-      <div>
-        <p className="row-title">{title}</p>
-        {detail && <p className="small muted">{detail}</p>}
-      </div>
-      {value !== undefined && <p className={accent ? 'row-value accent' : 'row-value'}>{value}</p>}
-    </div>
+export function Row({ title, detail, value, accent, onClick }: Props) {
+  const content = (
+    <>
+      <span>
+        <span className="row-title">{title}</span>
+        {detail && <span className="small muted">{detail}</span>}
+      </span>
+      {value !== undefined && <span className={accent ? 'row-value accent' : 'row-value'}>{value}</span>}
+    </>
   )
+  return onClick
+    ? <button className="card row" onClick={onClick}>{content}</button>
+    : <div className="card row">{content}</div>
 }

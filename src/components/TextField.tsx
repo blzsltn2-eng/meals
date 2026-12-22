@@ -1,0 +1,40 @@
+import { useId } from 'react'
+
+interface Props {
+  label: string
+  value: string
+  onChange: (value: string) => void
+  error?: string
+  unit?: string
+  placeholder?: string
+  /** Opens the number pad on phones. */
+  numeric?: boolean
+  /** Earlier values to choose from; anything else can still be typed. */
+  suggestions?: string[]
+}
+
+export function TextField({ label, value, onChange, error, unit, placeholder, numeric, suggestions }: Props) {
+  const id = useId()
+  return (
+    <div className="text-field">
+      <label htmlFor={id}>{label}</label>
+      <span className="input-box">
+        <input
+          id={id}
+          type="text"
+          inputMode={numeric ? 'decimal' : 'text'}
+          autoComplete="off"
+          list={suggestions && `${id}-list`}
+          placeholder={placeholder}
+          value={value}
+          aria-invalid={Boolean(error)}
+          aria-describedby={error ? `${id}-error` : undefined}
+          onChange={(event) => onChange(event.target.value)}
+        />
+        {unit}
+      </span>
+      {suggestions && <datalist id={`${id}-list`}>{suggestions.map((text) => <option key={text} value={text} />)}</datalist>}
+      {error && <p id={`${id}-error`} className="field-error">{error}</p>}
+    </div>
+  )
+}

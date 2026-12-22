@@ -1,9 +1,16 @@
 import { Fragment, useState } from 'react'
+import { FoodEditor } from '../components/FoodEditor'
+import { RecipeEditor } from '../components/RecipeEditor'
+import { RecipeSheet } from '../components/RecipeSheet'
 import { Row } from '../components/Row'
-import { comingSoon } from '../components/Toast'
-import { formatKcal } from '../lib/format'
+import { showToast } from '../components/Toast'
+import type { Food, Recipe } from '../db/db'
+import { useKitchen } from '../db/kitchen'
+import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
+import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes, type SortBy } from '../lib/recipeList'
 import { SAMPLE_ON, sampleRecipes, type RecipeRow } from '../sample'
+import { useRoute } from '../useRoute'
 
 const SORTS: { id: SortBy; label: string }[] = [
   { id: 'name', label: 'A–Z' },
@@ -11,18 +18,68 @@ const SORTS: { id: SortBy; label: string }[] = [
   { id: 'category', label: 'Category' },
 ]
 
-const recipes: RecipeRow[] = SAMPLE_ON ? sampleRecipes : []
+type Open = { kind: 'food' | 'recipe' | 'edit-recipe'; id?: string } | null
+
+function recipeRow(recipe: Recipe, foods: Map<string, Food>): RecipeRow {
+  const portion = recipePortion(recipe, foods)
+  const left = recipe.portionsLeft > 0 ? ` · ${recipe.portionsLeft} left` : ''
+  return {
+    id: recipe.id,
+    name: recipe.name,
+    category: recipe.category,
+    createdAt: recipe.createdAt,
+    detail: `${recipe.portions} ${recipe.portions === 1 ? 'portion' : 'portions'}${left} · ${formatSalt(portion.salt)}`,
+    kcal: formatAmount(portion.kcal, 'kcal'),
+  }
+}
+
+function foodRow(food: Food): RecipeRow {
+  const { kcal, salt } = totalsForGrams(food.per100g, 100)
+  return {
+    id: food.id,
+    name: food.name,
+    category: food.category,
+    createdAt: food.createdAt,
+    detail: `Per 100 g · ${formatSalt(salt)}`,
+    kcal: formatAmount(kcal, 'kcal'),
+  }
+}
+
+function categoriesOf(items: { category: string }[]): string[] {
+  return [...new Set(items.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+}
 
 export function RecipesPage() {
+  const onFoods = useRoute().sub === 'foods'
+  const kitchen = useKitchen()
   const [search, setSearch] = useState('')
   const [sortBy, setSortBy] = useState<SortBy>('category')
-  const groups = arrangeRecipes(recipes, search, sortBy)
+  const [open, setOpen] = useState<Open>(null)
+
+  if (!kitchen) return <h1>Recipes</h1>
+
+  const { foods, recipes } = kitchen
+  const foodList = [...foods.values()]
+  const what = onFoods ? 'foods' : 'recipes'
+  const rows = SAMPLE_ON
+    ? (onFoods ? [] : sampleRecipes)
+    : onFoods ? foodList.map(foodRow) : recipes.map((recipe) => recipeRow(recipe, foods))
+  const groups = arrangeRecipes(rows, search, sortBy)
+
+  const openItem = (item: Open) => (SAMPLE_ON ? showToast('This is sample data. Remove ?sample from the address to use the app.') : setOpen(item))
+  const close = () => setOpen(null)
+  const openRecipe = open?.kind === 'food' ? undefined : recipes.find((recipe) => recipe.id === open?.id)
+  const openFood = open?.kind === 'food' && open.id ? foods.get(open.id) : undefined
 
   return (
     <>
       <h1>Recipes</h1>
+      <nav className="choices" aria-label="Recipe sections">
+        <a className="btn pill" href="#/recipes" aria-current={onFoods ? undefined : 'page'}>Recipes</a>
+        <a className="btn pill" href="#/recipes/foods" aria-current={onFoods ? 'page' : undefined}>Foods</a>
+      </nav>
       <input
-        className="search" type="search" placeholder="Search recipes" aria-label="Search recipes"
+        className="search" type="search" placeholder={`Search ${what}`} aria-label={`Search ${what}`}
         value={search} onChange={(event) => setSearch(event.target.value)}
       />
       <p className="label" id="sort-label">Sort by</p>
@@ -35,21 +92,36 @@ export function RecipesPage() {
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
           {heading && <h2 className="label">{heading}</h2>}
-          {items.map((recipe) => (
+          {items.map((row) => (
             <Row
-              key={recipe.name}
-              title={recipe.name}
-              detail={`${recipe.portions} ${recipe.portions === 1 ? 'portion' : 'portions'} · ${recipe.salt === null ? 'salt unknown' : `${recipe.salt.toFixed(1)} g salt`}`}
-              value={`${formatKcal(recipe.kcal)} kcal`}
+              key={row.id} title={row.name} detail={row.detail} value={row.kcal}
+              onClick={() => openItem({ kind: onFoods ? 'food' : 'recipe', id: row.id })}
             />
           ))}
         </Fragment>
       ))}
       {groups.length === 0 && (
-        <p className="card muted">{recipes.length === 0 ? 'No recipes yet.' : `No recipes match “${search.trim()}”.`}</p>
+        <p className="card muted">{rows.length === 0 ? `No ${what} yet.` : `No ${what} match “${search.trim()}”.`}</p>
       )}
 
-      <button className="btn soft accent" onClick={() => comingSoon('Adding recipes', 2)}>+ New recipe</button>
+      <button className="btn soft accent" onClick={() => openItem({ kind: onFoods ? 'food' : 'edit-recipe' })}>
+        {onFoods ? '+ New food' : '+ New recipe'}
+      </button>
+
+      {open?.kind === 'food' && (
+        <FoodEditor key={open.id} food={openFood} categories={categoriesOf(foodList)} onClose={close} />
+      )}
+      {open?.kind === 'recipe' && openRecipe && (
+        <RecipeSheet recipe={openRecipe} foods={foods} onClose={close} onEdit={() => setOpen({ kind: 'edit-recipe', id: openRecipe.id })} />
+      )}
+      {open?.kind === 'edit-recipe' && (
+        <RecipeEditor
+          recipe={openRecipe} foods={foods}
+          recipeCategories={categoriesOf(recipes)} foodCategories={categoriesOf(foodList)}
+          onClose={() => setOpen(openRecipe ? { kind: 'recipe', id: openRecipe.id } : null)}
+          onDeleted={close}
+        />
+      )}
     </>
   )
 }

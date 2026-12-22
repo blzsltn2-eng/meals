@@ -65,20 +65,21 @@ export const sampleToday: TodayData = {
   plannedSport: { title: 'Sat: swimming', detail: '1 hr planned' },
 }
 
+/** One line in the recipe or food list, with its values already formatted. */
 export interface RecipeRow {
+  id: string
   name: string
   category: string
-  kcal: number
-  salt: number | null
-  portions: number
+  detail: string
+  kcal: string
   createdAt: number
 }
 
 export const sampleRecipes: RecipeRow[] = [
-  { name: 'Overnight oats', category: 'Breakfast', kcal: 350, salt: 0.3, portions: 1, createdAt: 3 },
-  { name: 'Chicken chili', category: 'Meal prep', kcal: 420, salt: 1.1, portions: 6, createdAt: 4 },
-  { name: 'Chicken rice', category: 'Meal prep', kcal: 520, salt: 0.9, portions: 4, createdAt: 2 },
-  { name: 'Protein shake', category: 'Snack', kcal: 180, salt: 0.2, portions: 1, createdAt: 1 },
+  { id: '1', name: 'Overnight oats', category: 'Breakfast', detail: '1 portion · 0.3 g salt', kcal: '350 kcal', createdAt: 3 },
+  { id: '2', name: 'Chicken chili', category: 'Meal prep', detail: '6 portions · 1.1 g salt', kcal: '420 kcal', createdAt: 4 },
+  { id: '3', name: 'Chicken rice', category: 'Meal prep', detail: '4 portions · 0.9 g salt', kcal: '520 kcal', createdAt: 2 },
+  { id: '4', name: 'Protein shake', category: 'Snack', detail: '1 portion · 0.2 g salt', kcal: '180 kcal', createdAt: 1 },
 ]
 
 export interface PlannedDay {

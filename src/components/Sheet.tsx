@@ -3,13 +3,14 @@ import { useEffect, useId, useRef } from 'react'
 interface Props {
   title: string
   detail?: string
+  /** Asked to close. The parent decides; if it keeps the sheet, it stays open. */
   onClose: () => void
   children: React.ReactNode
 }
 
 /**
  * A panel that slides up from the bottom. The browser's own <dialog> keeps focus
- * inside, closes on Escape and blocks the page behind it.
+ * inside, closes on Escape or Android's Back, and blocks the page behind it.
  */
 export function Sheet({ title, detail, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
@@ -29,6 +30,14 @@ export function Sheet({ title, detail, onClose, children }: Props) {
       onCancel={(event) => {
         event.preventDefault()
         onClose()
+      }}
+      onClose={() => {
+        // Browsers may close a dialog by force after repeated Escape or Back.
+        if (ref.current?.open) return
+        onClose()
+        setTimeout(() => {
+          if (ref.current && !ref.current.open) ref.current.showModal()
+        })
       }}
       // Only a tap on the dark backdrop has the dialog itself as its target.
       onClick={(event) => event.target === event.currentTarget && onClose()}
