@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addDays, startOfWeek, toDayKey } from './dates'
+import { addDays, monthGrid, startOfWeek, toDayKey } from './dates'
 import { parseDecimal } from './numbers'
 
 test('uses the local day, even just before midnight', () => {
@@ -24,4 +24,11 @@ test('reads decimal points and commas, and rejects anything else', () => {
   expect(parseDecimal('')).toBeNull()
   expect(parseDecimal('-3')).toBeNull()
   expect(parseDecimal('1.000,5')).toBeNull()
+})
+
+test('a month starts under the right weekday', () => {
+  const december = monthGrid(2026, 11) // 1 December 2026 is a Tuesday
+  expect(december.slice(0, 2)).toEqual([null, '2026-12-01'])
+  expect(december.at(-1)).toBe('2026-12-31')
+  expect(monthGrid(2027, 1)).toHaveLength(28) // starts on a Monday, no blanks
 })

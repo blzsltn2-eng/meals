@@ -1,10 +1,12 @@
 import { useEffect } from 'react'
 import { TabBar } from './components/TabBar'
+import { Toast } from './components/Toast'
 import { PlanPage } from './pages/PlanPage'
 import { RecipesPage } from './pages/RecipesPage'
 import { SportPage } from './pages/SportPage'
 import { TodayPage } from './pages/TodayPage'
-import { useTab, type Tab } from './useTab'
+import { SAMPLE_ON } from './sample'
+import { useRoute, type Tab } from './useRoute'
 
 const pages: Record<Tab, () => React.JSX.Element> = {
   today: TodayPage,
@@ -14,7 +16,7 @@ const pages: Record<Tab, () => React.JSX.Element> = {
 }
 
 export function App() {
-  const tab = useTab()
+  const { tab } = useRoute()
   const Page = pages[tab]
 
   useEffect(() => {
@@ -23,10 +25,12 @@ export function App() {
 
   return (
     <>
+      {SAMPLE_ON && <p className="sample-tag">Sample data</p>}
       <main className="page">
         <Page />
       </main>
       <TabBar active={tab} />
+      <Toast />
     </>
   )
 }

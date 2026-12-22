@@ -25,3 +25,13 @@ export function startOfWeek(key: string): string {
   const daysSinceMonday = (fromDayKey(key).getDay() + 6) % 7
   return addDays(key, -daysSinceMonday)
 }
+
+/** The days of a month in Monday-first order, with null for the blanks before day 1. */
+export function monthGrid(year: number, monthIndex: number): (string | null)[] {
+  const blanks = (new Date(year, monthIndex, 1).getDay() + 6) % 7
+  const dayCount = new Date(year, monthIndex + 1, 0).getDate()
+  return [
+    ...Array<null>(blanks).fill(null),
+    ...Array.from({ length: dayCount }, (_, i) => toDayKey(new Date(year, monthIndex, i + 1))),
+  ]
+}

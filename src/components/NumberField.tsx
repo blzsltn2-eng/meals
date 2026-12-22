@@ -3,6 +3,7 @@ import { parseDecimal } from '../lib/numbers'
 
 interface Props {
   label: string
+  hint: string
   unit: string
   value: number
   min: number
@@ -12,7 +13,7 @@ interface Props {
 }
 
 /** A number that saves when you leave the field or press Enter. */
-export function NumberField({ label, unit, value, min, max, wholeNumber, onSave }: Props) {
+export function NumberField({ label, hint, unit, value, min, max, wholeNumber, onSave }: Props) {
   const id = useId()
   // While typing we keep the raw text; null means "show the saved value".
   const [draft, setDraft] = useState<string | null>(null)
@@ -40,8 +41,11 @@ export function NumberField({ label, unit, value, min, max, wholeNumber, onSave 
   }
 
   return (
-    <div className="field">
-      <label htmlFor={id}>{label}</label>
+    <div className="card field">
+      <label htmlFor={id}>
+        <span className="row-title">{label}</span>
+        <span className="small muted">{hint}</span>
+      </label>
       <span className="field-input">
         <input
           id={id}

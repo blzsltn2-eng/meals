@@ -67,3 +67,24 @@ export function weekBudget(dailyKcal: number, eatenKcal: number, credits: number
   const budget = dailyKcal * 7 + credits.reduce((sum, credit) => sum + credit, 0)
   return { budget, left: budget - eatenKcal }
 }
+
+export interface MacroTargets {
+  protein: number
+  carbs: number
+  fat: number
+}
+
+/** A balanced starting split: 25% protein, 45% carbs, 30% fat, rounded to 5 g. */
+export function macroTargets(dailyKcal: number): MacroTargets {
+  const grams = (share: number, kcalPerGram: number) => Math.round((dailyKcal * share) / kcalPerGram / 5) * 5
+  return { protein: grams(0.25, 4), carbs: grams(0.45, 4), fat: grams(0.3, 9) }
+}
+
+export type DayStatus = 'ok' | 'over' | 'today' | 'future'
+
+/** Colour of a day in the weekly chart. Going over shows immediately, even today. */
+export function dayStatus(day: string, today: string, eatenKcal: number, dailyKcal: number): DayStatus {
+  if (day > today) return 'future'
+  if (eatenKcal > dailyKcal) return 'over'
+  return day === today ? 'today' : 'ok'
+}

@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { dailyTarget, isRateTooFast, restingKcal, sportCredit, weekBudget, type Profile } from './energy'
+import { dailyTarget, dayStatus, isRateTooFast, macroTargets, restingKcal, sportCredit, weekBudget, type Profile } from './energy'
 
 const man: Profile = {
   sex: 'male', age: 30, heightCm: 180, weightKg: 80, activityFactor: 1.2, goal: 'maintain', weeklyRateKg: 0.5,
@@ -35,4 +35,19 @@ test('only the chosen share of a workout reaches the weekly budget', () => {
   expect(credit).toBe(200)
   expect(weekBudget(2000, 9000, [credit])).toEqual({ budget: 14200, left: 5200 })
   expect(weekBudget(2000, 15000, []).left).toBe(-1000)
+})
+
+test('macro targets add up to roughly the calorie target', () => {
+  const { protein, carbs, fat } = macroTargets(2200)
+  expect({ protein, carbs, fat }).toEqual({ protein: 140, carbs: 250, fat: 75 })
+  expect(Math.abs(protein * 4 + carbs * 4 + fat * 9 - 2200)).toBeLessThan(60)
+})
+
+test('weekly chart colours', () => {
+  const today = '2026-12-22'
+  expect(dayStatus('2026-12-21', today, 1900, 2000)).toBe('ok')
+  expect(dayStatus('2026-12-21', today, 2100, 2000)).toBe('over')
+  expect(dayStatus(today, today, 900, 2000)).toBe('today')
+  expect(dayStatus(today, today, 2001, 2000)).toBe('over')
+  expect(dayStatus('2026-12-23', today, 0, 2000)).toBe('future')
 })
