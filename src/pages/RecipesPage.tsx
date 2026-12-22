@@ -54,7 +54,7 @@ function foodRow(food: Food): ListRow {
     name: food.name,
     category: food.category,
     createdAt: food.createdAt,
-    detail: `${food.homemade ? 'Homemade · per' : 'Per'} 100 g · ${formatSalt(salt)}`,
+    detail: `${food.source === 'ai' ? 'AI estimate · per' : food.homemade ? 'Homemade · per' : 'Per'} 100 g · ${formatSalt(salt)}`,
     kcal: formatAmount(kcal, 'kcal'),
   }
 }

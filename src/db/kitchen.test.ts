@@ -3,7 +3,7 @@ import { beforeEach, expect, test } from 'vitest'
 import { db } from './db'
 import { changePortionsLeft, deleteFood, saveFood, saveRecipe } from './kitchen'
 
-const rice = { name: 'Rice', category: '', portionGrams: null, homemade: null, per100g: { kcal: 350, protein: 7, carbs: 78, fat: 1, salt: null } }
+const rice = { name: 'Rice', category: '', portionGrams: null, homemade: null, atHome: false, per100g: { kcal: 350, protein: 7, carbs: 78, fat: 1, salt: null } }
 
 beforeEach(async () => {
   await Promise.all([db.foods.clear(), db.recipes.clear()])

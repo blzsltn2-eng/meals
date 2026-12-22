@@ -423,6 +423,8 @@ html:has(.sheet[open]) { overflow: hidden; }
   text-align: left;
 }
 .line:disabled { cursor: default; }
+.entries .is-planned .small { display: block; font-weight: 500; }
+.entries .is-planned:has(.small, .muted + .muted) { padding: 8px 0; }
 .entries .is-planned { grid-template-columns: 1fr auto; }
 .shopping + .shopping { margin-top: 14px; }
 .shopping label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; }

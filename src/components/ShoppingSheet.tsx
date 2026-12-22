@@ -32,7 +32,7 @@ export function ShoppingSheet({ plan, monday, title, today, onClose }: Props) {
     <Sheet title={title} detail={lines.length > 0 ? `${lines.filter((line) => !line.done).length} of ${lines.length} left to buy` : undefined} onClose={onClose}>
       {lines.length === 0 ? <p>Nothing to buy. The list fills up when you plan meals for this week.</p> : (
         <>
-          <p className="small muted">Cooked portions are used first. The rest is for full recipes, so check your cupboards for basics.</p>
+          <p className="small muted">Cooked portions are used first, and the rest is for full recipes. Foods marked “always at home” are left out.</p>
           <div>
             {categories.map((category) => (
               <section key={category} className="shopping" aria-label={category}>

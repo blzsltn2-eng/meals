@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { guessMeals } from '../lib/defaults'
+import { guessMeals, isHousehold } from '../lib/defaults'
 import type { Goal, Sex } from '../lib/energy'
 import type { Nutrients, Totals } from '../lib/nutrition'
 
@@ -24,7 +24,10 @@ export interface Food {
   portionGrams: number | null
   /** Null for food you buy. */
   homemade: Homemade | null
-  source: 'usda' | 'openfoodfacts' | 'own'
+  /** Always in the house (water, salt), so never on the shopping list. */
+  atHome: boolean
+  /** 'ai' means nobody has checked the values yet. */
+  source: 'usda' | 'openfoodfacts' | 'own' | 'ai'
   createdAt: number
 }
 
@@ -177,5 +180,12 @@ db.version(2)
 db.version(3).upgrade((change) =>
   change.table<Food>('foods').toCollection().modify((food) => {
     food.homemade ??= null
+  }),
+)
+
+// Version 4: foods can be "always at home". Water, salt and sugar start that way.
+db.version(4).upgrade((change) =>
+  change.table<Food>('foods').toCollection().modify((food) => {
+    food.atHome ??= isHousehold(food.name)
   }),
 )

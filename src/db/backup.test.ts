@@ -50,7 +50,7 @@ test('a version 1 backup, from before sport and planning, still works', async ()
   const old = {
     app: 'fitness-meal-planner', version: 1, exportedAt: '2026-12-22T10:00:00Z',
     data: {
-      foods: data.foods.map(({ homemade: _, ...food }) => food), logEntries: data.logEntries,
+      foods: data.foods.map(({ homemade: _, atHome: __, ...food }) => food), logEntries: data.logEntries,
       recipes: data.recipes.map(({ suits: _, ...recipe }) => ({ ...recipe, category: 'Breakfast' })),
       settings: [{ id, dailyKcal, saltLimitG, sportPercent, hasStarterFoods, lastBackupAt }],
     },

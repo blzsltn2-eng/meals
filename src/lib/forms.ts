@@ -19,10 +19,11 @@ export interface HomemadeDraft {
 
 export interface FoodDraft extends Record<'name' | 'category' | 'portionGrams' | NutrientKey, string> {
   homemade: HomemadeDraft | null
+  atHome: boolean
 }
 
 export const EMPTY_FOOD: FoodDraft = {
-  name: '', category: '', kcal: '', protein: '', carbs: '', fat: '', salt: '', portionGrams: '', homemade: null,
+  name: '', category: '', kcal: '', protein: '', carbs: '', fat: '', salt: '', portionGrams: '', homemade: null, atHome: false,
 }
 
 export interface FoodValues {
@@ -31,6 +32,7 @@ export interface FoodValues {
   per100g: Nutrients
   portionGrams: number | null
   homemade: Homemade | null
+  atHome: boolean
 }
 
 /** Grams errors use the food's id as their key. */
@@ -88,7 +90,7 @@ export function checkFood(draft: FoodDraft): Checked<FoodValues> {
 
   return finish(errors, {
     name: draft.name.trim(), category: draft.category.trim(), per100g, portionGrams,
-    homemade: homemade?.ok ? homemade.value : null,
+    homemade: homemade?.ok ? homemade.value : null, atHome: draft.atHome,
   })
 }
 

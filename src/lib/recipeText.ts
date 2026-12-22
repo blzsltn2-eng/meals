@@ -1,4 +1,7 @@
 import type { Meal } from '../db/db'
+import { isHousehold } from './defaults'
+import { checkFood, EMPTY_FOOD, type FoodDraft } from './forms'
+import { NUTRIENT_KEYS, type NutrientKey } from './nutrition'
 
 /**
  * Recipes as plain text, so any AI chat can write one. The app gives the AI a fixed
@@ -10,6 +13,8 @@ export interface TextIngredient {
   /** As form text; empty when no weight could be read, so the form asks for it. */
   grams: string
   flavourOnly: boolean
+  /** Per 100 g as form text, empty where the AI gave no number. Null if it gave nothing at all. */
+  nutrients: Record<NutrientKey, string> | null
 }
 
 interface Block {
@@ -32,7 +37,7 @@ Category: One or two words
 Portions: 2
 Good for: lunch, dinner
 Ingredients:
-- Ingredient name: 200 g
+- Ingredient name: 200 g | per 100 g: kcal 150, protein 10, carbs 5, fat 9, salt 0.1
 
 Rules:
 - "Portions" is a whole number. The weights are for the whole recipe, not for one portion.
@@ -40,16 +45,17 @@ Rules:
 - Give every weight in grams, also for liquids, eggs, oil and spices. Never write pieces, cups or spoons.
 - Use raw weights, unless the name on the list says cooked.
 - One ingredient per line, without notes.
+- After every ingredient, write its nutrition per 100 g as in the example, also for water, salt and sugar. Use standard food tables, for the same raw or cooked state as the weight.
+- Protein, carbs, fat and salt are in grams. Salt is sodium times 2.5. If you really don't know a value, write ?
 - Choose whatever ingredients make the best recipe. The list below is not a limit, unless I say so.
 - If an ingredient is on the list, copy its name exactly. Otherwise use a short, plain name.
-- Don't write calories; my app works those out.
 
 If I ask for something homemade that I use inside other recipes, like a broth or a sauce, use this format instead. Add "(flavour only)" to anything that is cooked along and then taken out:
 
 Homemade: Name
 Makes: 1000 g
 Ingredients:
-- Ingredient name: 400 g (flavour only)
+- Ingredient name: 400 g (flavour only) | per 100 g: kcal 150, protein 10, carbs 5, fat 9, salt 0.1
 
 Names my app already knows:
 ${foodNames.map((name) => `- ${name}`).join('\n')}
@@ -72,9 +78,24 @@ function readGrams(text: string): string {
   return Number.isFinite(value) && value > 0 ? String(Number(value.toFixed(2))) : ''
 }
 
+/** Reads "kcal 150, protein 10" as well as "150 kcal, 10 g protein". */
+function readNutrients(text: string): TextIngredient['nutrients'] {
+  const list = text.replace(/^[\s|;,(–-]*(per 100\s*(g|ml)\b)?[\s:=]*/i, '')
+  const number = '(\\d+(?:[.,]\\d+)?)'
+  const words: Record<NutrientKey, string> = { kcal: 'k?cal(?:ories)?', protein: 'protein', carbs: 'carb(?:ohydrate)?s?', fat: 'fat', salt: 'salt' }
+  const numberFirst = /^\d/.test(list)
+  const values = Object.fromEntries(NUTRIENT_KEYS.map((key) => {
+    const pattern = numberFirst ? `${number}\\s*g?\\s*(?:of\\s+)?${words[key]}\\b` : `\\b${words[key]}\\s*[:=]?\\s*${number}`
+    return [key, new RegExp(pattern, 'i').exec(list)?.[1]?.replace(',', '.') ?? '']
+  })) as Record<NutrientKey, string>
+  return Object.values(values).some(Boolean) ? values : null
+}
+
 function readIngredient(line: string): TextIngredient | null {
   const flavourOnly = /flavou?r[- ]only/i.test(line)
-  const text = line.replace(BULLET, '').replace(/[([]?\s*flavou?r[- ]only\s*[)\]]?/i, '').trim()
+  const whole = line.replace(BULLET, '').replace(/[([]?\s*flavou?r[- ]only\s*[)\]]?/i, '').trim()
+  const split = /\s*(\||[,;(–-]?\s*\bper 100\s*(g|ml)\b)/i.exec(whole)?.index ?? whole.length
+  const text = whole.slice(0, split)
   // "Name: 200 g" as we asked, or else "200 g name" and "Name 200 g".
   const colon = text.lastIndexOf(':')
   const amount = AMOUNT.exec(text)
@@ -82,7 +103,7 @@ function readIngredient(line: string): TextIngredient | null {
   if (colon > 0) name = text.slice(0, colon)
   else if (amount) name = amount.index === 0 ? text.slice(amount[0].length).replace(/^\s*of\s+/i, '') : text.slice(0, amount.index)
   name = name.replace(/[\s:,(–-]+$/, '').trim()
-  return name ? { name, grams: readGrams(colon > 0 ? text.slice(colon + 1) : text), flavourOnly } : null
+  return name ? { name, grams: readGrams(colon > 0 ? text.slice(colon + 1) : text), flavourOnly, nutrients: readNutrients(whole.slice(split)) } : null
 }
 
 export function readRecipe(text: string): ReadRecipe {
@@ -131,15 +152,18 @@ export function readRecipe(text: string): ReadRecipe {
 
 const words = (name: string) => name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^a-z0-9]+/).filter(Boolean)
 
+/** "Eggs" and "egg", "noodles" and "noodle" become the same. */
+const stem = (word: string) => (word.length > 3 ? word.replace(/e?s$/, '').replace(/e$/, '') : word)
+export const sameNameKey = (name: string) => words(name).map(stem).join(' ')
+
 /** Only the same name counts. "Rice" and "Rice, cooked" differ a lot, so a person decides those. */
 export function sameFood<T extends { name: string }>(name: string, foods: T[]): T | undefined {
-  const wanted = words(name).join(' ')
-  return wanted ? foods.find((food) => words(food.name).join(' ') === wanted) : undefined
+  const wanted = sameNameKey(name)
+  return wanted ? foods.find((food) => sameNameKey(food.name) === wanted) : undefined
 }
 
 /** Foods that share words with this name, best first. */
 export function similarFoods<T extends { name: string }>(name: string, foods: T[], count = 4): T[] {
-  const stem = (word: string) => word.replace(/(?<=..)e?s$/, '')
   const wanted = words(name).map(stem).filter((word) => word.length > 2)
   return foods
     .map((food) => {
@@ -162,4 +186,18 @@ export function mergeIngredients<T extends { foodId: string; grams: string }>(li
     merged.set(item.foodId, { ...(before ?? item), grams })
   }
   return [...merged.values()]
+}
+
+/** The form for a food the AI told us about. */
+export const aiFood = (item: TextIngredient): FoodDraft => ({ ...EMPTY_FOOD, ...item.nutrients, name: item.name, atHome: isHousehold(item.name) })
+
+/** Good enough to add without typing: it has calories, and nothing impossible. */
+export const canAddFood = (item: TextIngredient) => checkFood(aiFood(item)).ok
+
+/** Protein and carbs give about 4 kcal per gram, fat 9. A big gap often means a mistake. */
+export function caloriesLookOff(item: TextIngredient): boolean {
+  const { kcal, protein, carbs, fat } = item.nutrients ?? {}
+  if (!kcal || !protein || !carbs || !fat) return false
+  const expected = 4 * Number(protein) + 4 * Number(carbs) + 9 * Number(fat)
+  return Math.abs(Number(kcal) - expected) > Math.max(40, expected * 0.3)
 }

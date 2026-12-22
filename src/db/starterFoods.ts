@@ -1,3 +1,4 @@
+import { isHousehold } from '../lib/defaults'
 import type { FoodValues } from '../lib/forms'
 import { db, type Food } from './db'
 import { getSettings, saveSettings } from './settings'
@@ -8,10 +9,11 @@ export const starterId = (fdcId: number) => `usda-${fdcId}`
 export async function addStarterFoods(): Promise<void> {
   if ((await getSettings()).hasStarterFoods) return
   const { default: list } = await import('./starterFoods.json')
-  const foods = list.map(({ fdcId, ...values }: Omit<FoodValues, 'homemade'> & { fdcId: number }): Food => ({
+  const foods = list.map(({ fdcId, ...values }: Omit<FoodValues, 'homemade' | 'atHome'> & { fdcId: number }): Food => ({
     ...values,
     id: starterId(fdcId),
     homemade: null,
+    atHome: isHousehold(values.name),
     source: 'usda',
     createdAt: 0, // sorts your own foods first under "Newest"
   }))

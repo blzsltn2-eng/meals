@@ -24,3 +24,6 @@ export function guessMeals(category: string): Meal[] {
   if (/snack/i.test(category)) return ['snacks']
   return ['lunch', 'dinner']
 }
+
+/** Things everyone has, so they start as "always at home". */
+export const isHousehold = (name: string) => /^((tap|table|sea|white|granulated) )?(water|salt|sugar)(, (tap|table|sea|white|granulated))?$/i.test(name.trim())

@@ -1,15 +1,17 @@
 import type { Food, Homemade } from '../db/db'
 import { NUTRIENT_KEYS, addTotals, scaleTotals, totalsForGrams, type NutrientKey, type Nutrients, type Totals } from './nutrition'
 
-type Foods = Map<string, Pick<Food, 'homemade'>>
+type Foods = Map<string, Pick<Food, 'homemade' | 'atHome'>>
 
 /**
- * What you need to buy for an amount of food. Bought food is just itself; homemade
+ * What you need to buy for an amount of food. Things always at home are left out. Bought food is just itself; homemade
  * food is replaced by its ingredients, which can be homemade too. `making` is the
  * chain we're inside of, so a food that contains itself can't loop forever.
  */
 export function toBuy(foodId: string, grams: number, foods: Foods, making: string[] = []): { foodId: string; grams: number }[] {
-  const homemade = foods.get(foodId)?.homemade
+  const food = foods.get(foodId)
+  if (food?.atHome) return []
+  const homemade = food?.homemade
   if (!homemade || making.includes(foodId)) return [{ foodId, grams }]
   return homemade.ingredients.flatMap((item) =>
     toBuy(item.foodId, (item.grams * grams) / homemade.grams, foods, [...making, foodId]))

@@ -19,13 +19,13 @@ test('unknown salt and missing foods stay visible', () => {
   expect(recipePortion({ portions: 1, ingredients: [{ foodId: 'gone', grams: 100 }] }, foods).kcal.complete).toBe(false)
 })
 
-const draft: FoodDraft = { name: ' Oats ', category: '', kcal: '380', protein: '13,5', carbs: '60', fat: '7', salt: '', portionGrams: '', homemade: null }
+const draft: FoodDraft = { name: ' Oats ', category: '', kcal: '380', protein: '13,5', carbs: '60', fat: '7', salt: '', portionGrams: '', homemade: null, atHome: false }
 
 test('an empty field is saved as unknown and a typed 0 as zero', () => {
   const food = checkFood({ ...draft, fat: '0' })
   expect(food).toEqual({
     ok: true,
-    value: { name: 'Oats', category: '', portionGrams: null, homemade: null, per100g: { kcal: 380, protein: 13.5, carbs: 60, fat: 0, salt: null } },
+    value: { name: 'Oats', category: '', portionGrams: null, homemade: null, atHome: false, per100g: { kcal: 380, protein: 13.5, carbs: 60, fat: 0, salt: null } },
   })
 })
 

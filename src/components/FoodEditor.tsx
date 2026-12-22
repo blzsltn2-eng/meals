@@ -38,6 +38,7 @@ export function FoodEditor({ food, startName = '', startDraft, foods, categories
     homemade: food?.homemade
       ? { grams: text(food.homemade.grams), ingredients: food.homemade.ingredients.map((item) => ({ ...item, grams: text(item.grams) })) }
       : null,
+    atHome: food?.atHome ?? false,
   }))
   const [draft, setDraft] = useState(startDraft ?? start)
   const [errors, setErrors] = useState<Record<string, string>>({})
@@ -47,7 +48,7 @@ export function FoodEditor({ food, startName = '', startDraft, foods, categories
   /** Name typed so far for a new ingredient; null while that form is closed. */
   const [newFood, setNewFood] = useState<string | null>(null)
 
-  const field = (key: Exclude<keyof FoodDraft, 'homemade'>) => ({
+  const field = (key: Exclude<keyof FoodDraft, 'homemade' | 'atHome'>) => ({
     value: draft[key],
     error: errors[key],
     onChange: (value: string) => setDraft((old) => ({ ...old, [key]: value })),
@@ -121,6 +122,14 @@ export function FoodEditor({ food, startName = '', startDraft, foods, categories
           label="Where it comes from" value={homemade ? 'homemade' : 'bought'} onChange={chooseSource}
           options={[{ value: 'bought', label: 'I buy it' }, { value: 'homemade', label: 'I make it' }]}
         />
+        <label className="flavour">
+          <input
+            type="checkbox" checked={draft.atHome}
+            onChange={(event) => { const atHome = event.target.checked; setDraft((old) => ({ ...old, atHome })) }}
+          />
+          Always at home, keep off the shopping list
+        </label>
+        {food?.source === 'ai' && <p className="small over">These values were estimated by an AI. Compare them with the label if you can; saving marks them as checked.</p>}
         {homemade && (
           <>
             <TextField

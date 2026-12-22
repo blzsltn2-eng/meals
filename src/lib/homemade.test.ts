@@ -4,7 +4,7 @@ import { contains, homemadePer100g, toBuy } from './homemade'
 import { shoppingList } from './shopping'
 
 const food = (id: string, kcal: number | null, homemade: Food['homemade'] = null): Food => ({
-  id, name: id, category: '', portionGrams: null, homemade, source: 'own', createdAt: 0,
+  id, name: id, category: '', portionGrams: null, homemade, atHome: false, source: 'own', createdAt: 0,
   per100g: { kcal, protein: 0, carbs: 0, fat: 0, salt: 0 },
 })
 const broth = { grams: 500, ingredients: [{ foodId: 'wings', grams: 200, flavourOnly: true }, { foodId: 'miso', grams: 20, flavourOnly: false }] }
@@ -40,4 +40,11 @@ test('a food that contains itself does not hang the app', () => {
 test('flavour-only ingredients add no calories; unknown stays unknown', () => {
   expect(homemadePer100g(broth, foods).kcal).toEqual({ known: 8, complete: true })
   expect(homemadePer100g(foods.get('spicy broth')!.homemade!, foods).kcal.complete).toBe(false)
+})
+
+test('things always at home are never on the list, not even inside a homemade food', () => {
+  const kitchen = new Map([...foods, ['miso', { ...foods.get('miso')!, atHome: true }]])
+  expect(toBuy('broth', 500, kitchen)).toEqual([{ foodId: 'wings', grams: 200 }])
+  // Marking the broth itself means it's in the freezer.
+  expect(toBuy('broth', 500, new Map([...foods, ['broth', { ...foods.get('broth')!, atHome: true }]]))).toEqual([])
 })
