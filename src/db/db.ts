@@ -1,4 +1,6 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { guessMeals } from '../lib/defaults'
+import type { Goal, Sex } from '../lib/energy'
 import type { Nutrients, Totals } from '../lib/nutrition'
 
 export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
@@ -25,6 +27,8 @@ export interface Recipe {
   portions: number
   /** Cooked portions still in the fridge or freezer. */
   portionsLeft: number
+  /** Meals the weekly planner may use it for. */
+  suits: Meal[]
   createdAt: number
 }
 
@@ -44,13 +48,79 @@ export interface LogEntry {
   createdAt: number
 }
 
+export interface Activity {
+  id: string
+  name: string
+  detail: string
+  /** Effort compared to resting (resting = 1). Used to estimate kcal from your weight. */
+  met: number | null
+  /** Your own estimate; it wins over `met`. */
+  kcalPerHour: number | null
+  createdAt: number
+}
+
+export interface Workout {
+  id: string
+  date: string
+  activityId: string
+  name: string
+  minutes: number | null
+  /** ACTIVE calories from the watch, so without resting energy. */
+  activeKcal: number
+  /** Share that counted when it was logged; later changes don't rewrite the past. */
+  percent: number
+  createdAt: number
+}
+
+/** One weight per day. */
+export interface Weight {
+  date: string
+  kg: number
+}
+
+export interface PlannedMeal {
+  id: string
+  date: string
+  meal: Meal
+  item: { kind: ItemKind; id: string }
+  /** Portions of a recipe, or grams of a food. */
+  amount: number
+}
+
+export interface PlannedSport {
+  id: string
+  date: string
+  activityId: string
+  name: string
+  minutes: number
+}
+
+/** A ticked line on a week's shopping list. */
+export interface ShoppingCheck {
+  /** 'monday:foodId' */
+  id: string
+  /** If the plan needs more than this later, the tick no longer counts. */
+  grams: number
+}
+
 export interface Settings {
   id: 'main'
+  /** Typed in by hand. Read the target through getTarget(), never from here. */
   dailyKcal: number
+  /** Use dailyKcal even when a target can be calculated. */
+  ownTarget: boolean
   saltLimitG: number
   sportPercent: number
-  /** False until the starter foods were added once, so deleted ones don't come back. */
+  sex: Sex | null
+  birthYear: number | null
+  heightCm: number | null
+  activityFactor: number
+  goal: Goal
+  goalWeightKg: number | null
+  weeklyRateKg: number
+  /** False until the starter lists were added once, so deleted ones don't come back. */
   hasStarterFoods: boolean
+  hasStarterActivities: boolean
   lastBackupAt: number | null
 }
 
@@ -59,6 +129,12 @@ export const db = new Dexie('fitness-meal-planner') as Dexie & {
   recipes: EntityTable<Recipe, 'id'>
   logEntries: EntityTable<LogEntry, 'id'>
   settings: EntityTable<Settings, 'id'>
+  activities: EntityTable<Activity, 'id'>
+  workouts: EntityTable<Workout, 'id'>
+  weights: EntityTable<Weight, 'date'>
+  plannedMeals: EntityTable<PlannedMeal, 'id'>
+  plannedSport: EntityTable<PlannedSport, 'id'>
+  shopping: EntityTable<ShoppingCheck, 'id'>
 }
 
 // Only the primary key and the fields we search or sort by are listed here; the
@@ -70,3 +146,19 @@ db.version(1).stores({
   logEntries: 'id, date',
   settings: 'id',
 })
+
+// Version 2: sport, weight, planning and shopping. Tables not listed stay as they were.
+db.version(2)
+  .stores({
+    activities: 'id',
+    workouts: 'id, date',
+    weights: 'date',
+    plannedMeals: 'id, date',
+    plannedSport: 'id, date',
+    shopping: 'id',
+  })
+  .upgrade((change) =>
+    change.table<Recipe>('recipes').toCollection().modify((recipe) => {
+      recipe.suits ??= guessMeals(recipe.category)
+    }),
+  )

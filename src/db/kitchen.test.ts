@@ -11,7 +11,7 @@ beforeEach(async () => {
 
 test('a food in a recipe cannot be deleted until the recipe lets go of it', async () => {
   const id = await saveFood(rice)
-  await saveRecipe({ name: 'Rice bowl', category: '', portions: 2, ingredients: [{ foodId: id, grams: 200 }] })
+  await saveRecipe({ name: 'Rice bowl', category: '', portions: 2, suits: ['lunch'], ingredients: [{ foodId: id, grams: 200 }] })
   expect(await deleteFood(id)).toEqual(['Rice bowl'])
   expect(await db.foods.count()).toBe(1)
 
@@ -21,7 +21,7 @@ test('a food in a recipe cannot be deleted until the recipe lets go of it', asyn
 })
 
 test('editing a recipe keeps the portions left, which never go below zero', async () => {
-  const values = { name: 'Chili', category: '', portions: 6, ingredients: [] }
+  const values = { name: 'Chili', category: '', portions: 6, suits: ['lunch' as const], ingredients: [] }
   await saveRecipe(values)
   const { id } = (await db.recipes.toArray())[0]!
   await changePortionsLeft(id, 6)

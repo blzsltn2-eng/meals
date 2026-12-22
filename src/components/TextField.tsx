@@ -9,11 +9,13 @@ interface Props {
   placeholder?: string
   /** Opens the number pad on phones. */
   numeric?: boolean
+  /** Shows the phone's date picker; the value is 'YYYY-MM-DD'. */
+  date?: { max?: string }
   /** Earlier values to choose from; anything else can still be typed. */
   suggestions?: string[]
 }
 
-export function TextField({ label, value, onChange, error, unit, placeholder, numeric, suggestions }: Props) {
+export function TextField({ label, value, onChange, error, unit, placeholder, numeric, date, suggestions }: Props) {
   const id = useId()
   return (
     <div className="text-field">
@@ -21,7 +23,8 @@ export function TextField({ label, value, onChange, error, unit, placeholder, nu
       <span className="input-box">
         <input
           id={id}
-          type="text"
+          type={date ? 'date' : 'text'}
+          max={date?.max}
           inputMode={numeric ? 'decimal' : 'text'}
           autoComplete="off"
           list={suggestions && `${id}-list`}

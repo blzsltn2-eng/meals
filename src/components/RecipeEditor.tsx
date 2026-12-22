@@ -4,8 +4,10 @@ import { deleteRecipe, saveRecipe } from '../db/kitchen'
 import { checkRecipe, type RecipeDraft } from '../lib/forms'
 import { parseDecimal } from '../lib/numbers'
 import { recipePortion } from '../lib/recipe'
+import { MEALS } from '../meals'
 import { arrangeRecipes } from '../lib/recipeList'
 import { confirmDelete, confirmDiscard } from './Confirm'
+import { ChoiceField } from './ChoiceField'
 import { focusFirstError } from './focusFirstError'
 import { FoodEditor } from './FoodEditor'
 import { NutrientList } from './NutrientList'
@@ -28,6 +30,7 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
     name: recipe?.name ?? '',
     category: recipe?.category ?? '',
     portions: String(recipe?.portions ?? 1),
+    suits: recipe?.suits ?? ['lunch', 'dinner'],
     ingredients: recipe?.ingredients.map(({ foodId, grams }) => ({ foodId, grams: String(grams) })) ?? [],
   }))
   const [draft, setDraft] = useState(start)
@@ -105,6 +108,13 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
               onChange={(portions) => change({ portions })}
             />
           </div>
+
+          <ChoiceField
+            label="Good for" options={MEALS.map(({ id, label }) => ({ value: id, label }))} value={draft.suits} error={errors.suits}
+            onChange={(meal) => change({
+              suits: draft.suits.includes(meal) ? draft.suits.filter((other) => other !== meal) : [...draft.suits, meal],
+            })}
+          />
 
           <fieldset>
             <legend>Ingredients</legend>

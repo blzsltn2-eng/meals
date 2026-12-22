@@ -5,6 +5,7 @@ import { CalorieRing } from '../components/CalorieRing'
 import { DayNav } from '../components/DayNav'
 import { FindFoodSheet } from '../components/FindFoodSheet'
 import { MealSheet } from '../components/MealSheet'
+import { SportCard } from '../components/SportCard'
 import type { Meal } from '../db/db'
 import { logItem } from '../db/log'
 import { useDay, type DayData } from '../db/today'
@@ -78,13 +79,17 @@ export function TodayPage() {
             <ul className="marked-list">
               {MEALS.map(({ id, label }) => {
                 const entries = today.entries.filter((entry) => entry.meal === id)
+                const planned = today.planned.filter((item) => item.meal === id)
                 const names = entries.map((entry, index) => (index === 0 ? entry.name : entry.name.toLocaleLowerCase()))
                 return (
                   <li key={id} style={{ '--c': `var(--${id})` } as React.CSSProperties}>
                     <button onClick={() => setOpen({ sheet: 'meal', meal: id })}>
                       <span>
                         <span className="marked-title">{label}</span>
-                        <span className="muted">{names.join(', ') || 'Nothing logged yet'}</span>
+                        <span className="muted">
+                          {names.join(', ') || (planned.length === 0 && 'Nothing logged yet')}
+                          {planned.length > 0 && `${names.length ? ' · ' : ''}Planned: ${planned.map((item) => item.loggable.name).join(', ')}`}
+                        </span>
                       </span>
                       <span className="row-value">
                         {entries.length ? formatAmount(addTotals(entries.map((entry) => entry.totals)).kcal, 'kcal') : '–'}
@@ -96,10 +101,7 @@ export function TodayPage() {
             </ul>
           </section>
 
-          <section className="card row">
-            <h2>{today.plannedSport?.title ?? 'Sport'}</h2>
-            <p className="muted big">{today.plannedSport?.detail ?? 'Nothing planned'}</p>
-          </section>
+          <SportCard day={today} dayKey={dayKey} todayKey={todayKey} />
 
           {open?.sheet === 'find' && (
             <FindFoodSheet items={today.items} onClose={close} onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} />
@@ -107,7 +109,7 @@ export function TodayPage() {
           {open?.sheet === 'add' && (
             <AmountSheet
               item={open.item} startMeal={open.meal} submitLabel="Add"
-              day={{ eaten: today.eaten, budget: today.target, saltLimit: today.saltLimit }}
+              day={{ eaten: today.eaten, budget: today.budget, saltLimit: today.saltLimit }}
               onSubmit={(amount, meal) => logItem(open.item, amount, meal, dayKey)} onClose={close}
             />
           )}
@@ -115,6 +117,7 @@ export function TodayPage() {
             <MealSheet
               title={MEALS.find((meal) => meal.id === open.meal)!.label}
               entries={today.entries.filter((entry) => entry.meal === open.meal)}
+              planned={today.planned.filter((item) => item.meal === open.meal)}
               onAdd={() => setOpen({ sheet: 'find', meal: open.meal })} onClose={close}
             />
           )}
@@ -126,16 +129,16 @@ export function TodayPage() {
 }
 
 function Summary({ today, dayKey }: { today: DayData; dayKey: string }) {
-  const { eaten, target } = today
+  const { eaten, target, budget } = today
   const goals = macroTargets(target)
-  const tallest = Math.max(target, ...today.week.map((day) => day.kcal))
+  const tallest = Math.max(...today.week.flatMap((day) => [day.budget, day.kcal]))
 
   return (
     <>
       <section className="card hero" aria-label="Calories and nutrients">
         <div className="hero-main">
           <CalorieRing
-            eaten={eaten.kcal.known} target={target}
+            eaten={eaten.kcal.known} target={budget}
             macros={{ protein: eaten.protein.known, carbs: eaten.carbs.known, fat: eaten.fat.known }}
           />
           <div className="macros">
@@ -152,7 +155,7 @@ function Summary({ today, dayKey }: { today: DayData; dayKey: string }) {
           <p className={eaten.salt.known > today.saltLimit ? 'over' : undefined}>
             {formatSaltOfLimit(eaten.salt, today.saltLimit).replace('salt', 'Salt')}
           </p>
-          <p className="muted">{formatAmount(eaten.kcal, '').trim()} of {formatKcal(target)} kcal eaten</p>
+          <p className="muted">{formatAmount(eaten.kcal, '').trim()} of {formatKcal(budget)} kcal eaten</p>
         </div>
       </section>
 

@@ -1,7 +1,8 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
 import { db } from './db'
-import { DEFAULT_SETTINGS, getSettings, saveSettings } from './settings'
+import { DEFAULT_SETTINGS } from '../lib/defaults'
+import { getSettings, saveSettings } from './settings'
 
 beforeEach(() => db.settings.clear())
 

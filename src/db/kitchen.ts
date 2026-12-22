@@ -23,9 +23,12 @@ export async function saveFood(values: FoodValues, id?: string): Promise<string>
 
 /** Deletes a food unless recipes need it. Returns the names of those recipes; empty means deleted. */
 export async function deleteFood(id: string): Promise<string[]> {
-  return db.transaction('rw', db.foods, db.recipes, async () => {
+  return db.transaction('rw', db.foods, db.recipes, db.plannedMeals, async () => {
     const using = await db.recipes.filter((recipe) => recipe.ingredients.some((item) => item.foodId === id)).toArray()
-    if (using.length === 0) await db.foods.delete(id)
+    if (using.length === 0) {
+      await db.foods.delete(id)
+      await db.plannedMeals.filter(({ item }) => item.kind === 'food' && item.id === id).delete()
+    }
     return using.map((recipe) => recipe.name)
   })
 }
@@ -37,7 +40,10 @@ export async function saveRecipe(values: RecipeValues, id?: string): Promise<voi
 }
 
 export async function deleteRecipe(id: string): Promise<void> {
-  await db.recipes.delete(id)
+  await db.transaction('rw', db.recipes, db.plannedMeals, async () => {
+    await db.recipes.delete(id)
+    await db.plannedMeals.filter(({ item }) => item.kind === 'recipe' && item.id === id).delete()
+  })
 }
 
 /** Cooking adds portions, eating or throwing away removes them. Never below zero. */

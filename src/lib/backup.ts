@@ -1,15 +1,24 @@
-import type { Food, LogEntry, Recipe, Settings } from '../db/db'
+import type {
+  Activity, Food, LogEntry, PlannedMeal, PlannedSport, Recipe, Settings, ShoppingCheck, Weight, Workout,
+} from '../db/db'
+import { DEFAULT_SETTINGS, guessMeals } from './defaults'
 import { NUTRIENT_KEYS } from './nutrition'
 
 export const BACKUP_APP = 'fitness-meal-planner'
 /** Raise this when the shape of saved data changes, and convert older files below. */
-export const BACKUP_VERSION = 1
+export const BACKUP_VERSION = 2
 
 export interface BackupData {
   foods: Food[]
   recipes: Recipe[]
   logEntries: LogEntry[]
   settings: Settings[]
+  activities: Activity[]
+  workouts: Workout[]
+  weights: Weight[]
+  plannedMeals: PlannedMeal[]
+  plannedSport: PlannedSport[]
+  shopping: ShoppingCheck[]
 }
 
 export interface Backup {
@@ -34,6 +43,10 @@ const shape = (fields: Record<string, Check>): Check => (value) =>
   Object.entries(fields).every(([key, check]) => check((value as Record<string, unknown>)[key]))
 const everyNutrient = (check: Check) => shape(Object.fromEntries(NUTRIENT_KEYS.map((key) => [key, check])))
 
+const day: Check = (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)
+const meal = oneOf('breakfast', 'lunch', 'dinner', 'snacks')
+const itemRef = shape({ kind: oneOf('food', 'recipe'), id: text })
+
 const tables: Record<keyof BackupData, Check> = {
   foods: listOf(shape({
     id: text, name: text, category: text, per100g: everyNutrient(orNull(amount)),
@@ -41,18 +54,47 @@ const tables: Record<keyof BackupData, Check> = {
   })),
   recipes: listOf(shape({
     id: text, name: text, category: text, ingredients: listOf(shape({ foodId: text, grams: amount })),
-    portions: positive, portionsLeft: amount, createdAt: amount,
+    portions: positive, portionsLeft: amount, suits: listOf(meal), createdAt: amount,
   })),
   logEntries: listOf(shape({
-    id: text, date: (value) => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value),
-    meal: oneOf('breakfast', 'lunch', 'dinner', 'snacks'), item: shape({ kind: oneOf('food', 'recipe'), id: text }),
+    id: text, date: day, meal, item: itemRef,
     name: text, amountLabel: text, totals: everyNutrient(shape({ known: amount, complete: flag })),
     fromPrep: amount, createdAt: amount,
   })),
   settings: listOf(shape({
     id: oneOf('main'), dailyKcal: positive, saltLimitG: positive, sportPercent: amount,
-    hasStarterFoods: flag, lastBackupAt: orNull(amount),
+    ownTarget: flag, sex: orNull(oneOf('female', 'male')), birthYear: orNull(positive), heightCm: orNull(positive),
+    activityFactor: positive, goal: oneOf('lose', 'maintain', 'gain'), goalWeightKg: orNull(positive), weeklyRateKg: amount,
+    hasStarterFoods: flag, hasStarterActivities: flag, lastBackupAt: orNull(amount),
   })),
+  activities: listOf(shape({
+    id: text, name: text, detail: text, met: orNull(positive), kcalPerHour: orNull(positive), createdAt: amount,
+  })),
+  workouts: listOf(shape({
+    id: text, date: day, activityId: text, name: text, minutes: orNull(positive), activeKcal: amount, percent: amount, createdAt: amount,
+  })),
+  weights: listOf(shape({ date: day, kg: positive })),
+  plannedMeals: listOf(shape({ id: text, date: day, meal, item: itemRef, amount: positive })),
+  plannedSport: listOf(shape({ id: text, date: day, activityId: text, name: text, minutes: positive })),
+  shopping: listOf(shape({ id: text, grams: amount })),
+}
+
+/** Brings a file from an older version of the app up to date. Damaged parts are left for the checks to find. */
+function upgrade(backup: Backup): Backup {
+  if (backup.version >= 2) return backup
+  const data = backup.data as Partial<BackupData>
+  const each = <T extends object>(list: T[] | undefined, change: (item: T) => T) =>
+    Array.isArray(list) ? list.map((item) => (typeof item === 'object' && item !== null ? change(item) : item)) : list
+  return {
+    ...backup,
+    version: 2,
+    data: {
+      activities: [], workouts: [], weights: [], plannedMeals: [], plannedSport: [], shopping: [],
+      ...data,
+      recipes: each(data.recipes, (recipe) => ({ ...recipe, suits: recipe.suits ?? guessMeals(String(recipe.category)) })),
+      settings: each(data.settings, (settings) => ({ ...DEFAULT_SETTINGS, ...settings })),
+    } as BackupData,
+  }
 }
 
 export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; message: string }
@@ -68,8 +110,8 @@ export function parseBackup(json: string): ParsedBackup {
   if (!shape({ app: oneOf(BACKUP_APP), version: positive, exportedAt: text, data: shape({}) })(file)) {
     return fail("This file isn't a backup from this app.")
   }
-  const backup = file as Backup
-  if (backup.version > BACKUP_VERSION) return fail('This backup comes from a newer version. Update the app first.')
+  if ((file as Backup).version > BACKUP_VERSION) return fail('This backup comes from a newer version. Update the app first.')
+  const backup = upgrade(file as Backup)
   for (const [name, check] of Object.entries(tables)) {
     if (!check(backup.data[name as keyof BackupData])) return fail(`This backup is damaged (${name}).`)
   }

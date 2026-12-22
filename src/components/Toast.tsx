@@ -6,11 +6,6 @@ export function showToast(text: string) {
   window.dispatchEvent(new CustomEvent<string>(EVENT, { detail: text }))
 }
 
-/** For buttons that are designed but whose feature is built in a later stage. */
-export function comingSoon(feature: string, stage: number) {
-  showToast(`${feature} comes in stage ${stage}.`)
-}
-
 export function Toast() {
   const ref = useRef<HTMLDivElement>(null)
   const [text, setText] = useState('')

@@ -5,12 +5,12 @@ import { arrangeRecipes } from '../lib/recipeList'
 import { Sheet } from './Sheet'
 
 /** Search across everything you can log. */
-export function FindFoodSheet({ items, onPick, onClose }: { items: Loggable[]; onPick: (item: Loggable) => void; onClose: () => void }) {
+export function FindFoodSheet({ title = 'Add food', items, onPick, onClose }: { title?: string; items: Loggable[]; onPick: (item: Loggable) => void; onClose: () => void }) {
   const [search, setSearch] = useState('')
   const found = arrangeRecipes(items, search, 'name')[0]?.items ?? []
 
   return (
-    <Sheet title="Add food" onClose={onClose}>
+    <Sheet title={title} onClose={onClose}>
       <input
         className="search" type="search" placeholder="Search foods and recipes" aria-label="Search foods and recipes"
         value={search} onChange={(event) => setSearch(event.target.value)}

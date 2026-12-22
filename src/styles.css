@@ -99,7 +99,7 @@ button.row { width: 100%; border: 0; text-align: left; }
 .row > span:first-child { min-width: 0; overflow-wrap: anywhere; }
 .row .muted { display: block; font-weight: 450; }
 .row-title { display: block; font-weight: 650; }
-.row-value { flex: none; font-weight: 500; }
+.row-value { flex: none; text-align: right; font-weight: 500; }
 .row-value.accent { font-weight: 700; }
 
 .btn {
@@ -170,7 +170,7 @@ button.row { width: 100%; border: 0; text-align: left; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; align-items: start; gap: 12px; }
 .wide-first { grid-template-columns: 2fr 1fr; }
 .text-field { display: grid; gap: 5px; min-width: 0; }
-.text-field label, legend { color: var(--muted); font-size: 0.875rem; }
+.text-field label, .field-label, legend { color: var(--muted); font-size: 0.875rem; }
 .input-box {
   display: flex;
   align-items: center;
@@ -183,7 +183,7 @@ button.row { width: 100%; border: 0; text-align: left; }
 }
 .input-box:focus-within { outline: 2px solid var(--mint); }
 .input-box:has([aria-invalid='true']), .search[aria-invalid='true'] { outline: 2px solid var(--error); }
-.input-box input {
+.input-box select, .input-box input {
   flex: 1;
   min-width: 0;
   width: 100%;
@@ -230,6 +230,12 @@ legend { margin-bottom: 5px; padding: 0; }
 .entries li { display: grid; grid-template-columns: 1fr auto 44px; align-items: center; gap: 6px; min-height: 56px; font-weight: 600; }
 .entries li + li { border-top: 1px solid var(--neutral); }
 .entries .muted { display: block; font-weight: 450; }
+
+.input-box select { appearance: none; padding-right: 14px; }
+.input-box select option { background: var(--card); }
+.input-box input[type='date'] { appearance: none; text-align: left; }
+.input-box:has(input[type='date']) { padding-right: 8px; }
+.text-field .btn[aria-invalid] { outline: 1px solid var(--error); }
 
 /* ---- Today ---- */
 .day-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
@@ -322,17 +328,6 @@ legend { margin-bottom: 5px; padding: 0; }
 .marked-title { display: block; color: var(--c); font-weight: 600; }
 
 /* ---- Plan ---- */
-.month-nav { display: flex; gap: 6px; }
-.month-nav button {
-  width: 44px;
-  height: 38px;
-  border: 0;
-  border-radius: 19px;
-  background: var(--card);
-  color: var(--muted);
-  font-size: 1.375rem;
-  line-height: 1;
-}
 .calendar { grid-template-columns: repeat(7, 1fr); gap: 0 3px; padding: 14px 16px 6px; justify-items: center; }
 .weekday { color: var(--muted); font-size: 0.8125rem; line-height: 24px; }
 .calendar button { width: 100%; max-width: 44px; height: 47px; padding: 0; border: 0; border-radius: 12px; background: none; }
@@ -358,11 +353,14 @@ legend { margin-bottom: 5px; padding: 0; }
 }
 .planned { font-weight: 600; }
 /* A taller tap area than the text, without moving the layout */
-button.planned { display: block; margin: -11px 0; padding: 11px 0; border: 0; background: none; text-align: left; }
+.planned .muted { font-weight: 450; }
+.planned.add { color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+button.planned { display: block; margin: -7px 0; padding: 7px 0; border: 0; background: none; text-align: left; }
 
 /* ---- Weight chart ---- */
 .chart { padding: 18px 12px 12px; }
 .chart svg { display: block; width: 100%; overflow: visible; }
+.chart circle { fill: var(--mint); }
 .chart polyline { fill: none; stroke: var(--mint); stroke-width: 4; stroke-linejoin: round; stroke-linecap: round; }
 
 /* ---- Bottom sheet ---- */
@@ -400,6 +398,34 @@ html:has(.sheet[open]) { overflow: hidden; }
 .week-plan div { flex: 1; min-width: 0; font-size: 0.875rem; font-weight: 550; }
 .week-plan .muted { font-weight: 450; }
 .week-plan .btn { min-height: 44px; font-size: 0.875rem; font-weight: 550; }
+
+.week-plan .btn { padding: 0 12px; }
+.lock { border-radius: 12px; flex: none; width: 40px; height: 44px; padding: 10px 8px; border: 0; background: none; color: var(--muted); }
+.lock svg { width: 24px; height: 24px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.lock[aria-pressed='true'] { color: var(--mint); }
+
+/* ---- Lists ---- */
+.line {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 44px;
+  margin: -6px 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  font-weight: 600;
+  text-align: left;
+}
+.line:disabled { cursor: default; }
+.entries .is-planned { grid-template-columns: 1fr auto; }
+.shopping + .shopping { margin-top: 14px; }
+.shopping label { display: flex; align-items: center; gap: 12px; min-height: 44px; font-weight: 600; }
+.shopping label + label { border-top: 1px solid var(--neutral); }
+.shopping span:last-child { margin-left: auto; }
+.shopping input { width: 22px; height: 22px; accent-color: var(--mint); }
+.shopping label:has(:checked) span { color: var(--muted); text-decoration: line-through; }
 
 .toast {
   position: fixed;

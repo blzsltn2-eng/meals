@@ -1,5 +1,7 @@
 import type { LogEntry } from '../db/db'
 import { removeEntry } from '../db/log'
+import { eatPlanned, type PlannedView } from '../db/plan'
+import { amountLabel } from '../lib/loggable'
 import { formatAmount } from '../lib/nutrition'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
@@ -7,11 +9,12 @@ import { showToast } from './Toast'
 interface Props {
   title: string
   entries: LogEntry[]
+  planned: PlannedView[]
   onAdd: () => void
   onClose: () => void
 }
 
-export function MealSheet({ title, entries, onAdd, onClose }: Props) {
+export function MealSheet({ title, entries, planned, onAdd, onClose }: Props) {
   async function remove(entry: LogEntry) {
     try {
       await removeEntry(entry.id)
@@ -21,9 +24,28 @@ export function MealSheet({ title, entries, onAdd, onClose }: Props) {
     }
   }
 
+  async function eat(meal: PlannedView) {
+    try {
+      await eatPlanned(meal)
+      showToast(`Logged ${meal.loggable.name}.`)
+    } catch {
+      showToast("Couldn't save on this device. Try again.")
+    }
+  }
+
   return (
     <Sheet title={title} onClose={onClose}>
-      {entries.length === 0 ? <p className="muted">Nothing logged yet.</p> : (
+      {planned.length > 0 && (
+        <ul className="entries">
+          {planned.map((meal) => (
+            <li key={meal.id} className="is-planned">
+              <span>{meal.loggable.name}<span className="muted">Planned · {amountLabel(meal.item.kind, meal.amount)} · {formatAmount(meal.totals.kcal, 'kcal')}</span></span>
+              <button className="btn soft accent" aria-label={`I ate ${meal.loggable.name}`} onClick={() => eat(meal)}>I ate this</button>
+            </li>
+          ))}
+        </ul>
+      )}
+      {entries.length === 0 ? planned.length === 0 && <p className="muted">Nothing logged yet.</p> : (
         <ul className="entries">
           {entries.map((entry) => (
             <li key={entry.id}>

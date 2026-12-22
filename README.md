@@ -14,10 +14,7 @@ A private, offline-first app for phones. All data stays in the browser on your d
 - `src/components`: parts shared between pages
 - `src/styles.css`: colours, spacing and all other styling
 
-## Checking the design
-
-`design/` holds the mockups. While developing, open <http://localhost:5173/?sample#/today>
-to fill every screen with their example numbers. Sample data is never saved.
+`design/` holds the mockups the screens are based on.
 
 ## Food data
 

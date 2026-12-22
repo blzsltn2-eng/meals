@@ -56,7 +56,7 @@ export function AmountSheet({ item, startMeal, startAmount, day, submitLabel, on
   }
 
   return (
-    <Sheet title={item.name} detail={item.portionsLeft > 0 ? `${item.portionsLeft} portions left` : undefined} onClose={onClose}>
+    <Sheet title={item.name} detail={item.portionsLeft > 0 ? `${amountLabel('recipe', item.portionsLeft)} left` : undefined} onClose={onClose}>
       {item.hasPortion && (
         <div className="stepper">
           <button className="btn soft" aria-label="Fewer portions" disabled={portions <= 0.5} onClick={() => step(-0.5)}>−</button>

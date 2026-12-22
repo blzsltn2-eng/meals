@@ -43,7 +43,7 @@ test('catches likely typing mistakes in a food', () => {
 })
 
 test('checks a recipe', () => {
-  const good = { name: 'Rice', category: '', portions: '4', ingredients: [{ foodId: 'rice', grams: '400' }] }
+  const good = { name: 'Rice', category: '', portions: '4', suits: ['lunch' as const], ingredients: [{ foodId: 'rice', grams: '400' }] }
   expect(checkRecipe(good).ok).toBe(true)
   expect(checkRecipe({ ...good, portions: '0' })).toEqual({ ok: false, errors: { portions: 'Enter 1 to 100.' } })
   expect(checkRecipe({ ...good, ingredients: [] }).ok).toBe(false)

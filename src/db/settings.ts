@@ -1,14 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { DEFAULT_SETTINGS } from '../lib/defaults'
 import { db, type Settings } from './db'
-
-export const DEFAULT_SETTINGS: Settings = {
-  id: 'main',
-  dailyKcal: 2000,
-  saltLimitG: 5,
-  sportPercent: 50,
-  hasStarterFoods: false,
-  lastBackupAt: null,
-}
 
 export async function getSettings(): Promise<Settings> {
   // Defaults first, so a setting added in a later version has a value on old phones too.
@@ -22,7 +14,7 @@ export async function saveSettings(changes: Partial<Omit<Settings, 'id'>>): Prom
   })
 }
 
-/** Every screen reads the target from here. Undefined for a moment while loading. */
+/** Undefined for a moment while loading. */
 export function useSettings(): Settings | undefined {
   return useLiveQuery(getSettings)
 }

@@ -1,4 +1,5 @@
 import { parseDecimal } from './numbers'
+import type { Meal } from '../db/db'
 import { NUTRIENT_KEYS, type NutrientKey, type Nutrients } from './nutrition'
 
 /**
@@ -58,6 +59,7 @@ export interface RecipeDraft {
   name: string
   category: string
   portions: string
+  suits: Meal[]
   ingredients: { foodId: string; grams: string }[]
 }
 
@@ -65,6 +67,7 @@ export interface RecipeValues {
   name: string
   category: string
   portions: number
+  suits: Meal[]
   ingredients: { foodId: string; grams: number }[]
 }
 
@@ -78,6 +81,8 @@ export function checkRecipe(draft: RecipeDraft): Checked<RecipeValues> {
     errors.portions = 'Enter 1 to 100.'
   }
 
+  if (draft.suits.length === 0) errors.suits = 'Choose at least one meal.'
+
   if (draft.ingredients.length === 0) errors.ingredients = 'Add at least one ingredient.'
   const ingredients = draft.ingredients.map(({ foodId, grams }) => {
     const value = parseDecimal(grams)
@@ -85,5 +90,5 @@ export function checkRecipe(draft: RecipeDraft): Checked<RecipeValues> {
     return { foodId, grams: value ?? 0 }
   })
 
-  return finish(errors, { name: draft.name.trim(), category: draft.category.trim(), portions: portions ?? 1, ingredients })
+  return finish(errors, { name: draft.name.trim(), category: draft.category.trim(), portions: portions ?? 1, suits: draft.suits, ingredients })
 }
