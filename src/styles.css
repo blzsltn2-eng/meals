@@ -331,6 +331,10 @@ legend { margin-bottom: 5px; padding: 0; }
 /* Tall enough that the search field stays put while the results change */
 .meal-panel { display: grid; align-content: start; gap: 16px; min-height: 56dvh; }
 
+.meal-summary { display: flex; justify-content: space-between; gap: 6px; margin: 0; }
+.meal-summary dt { color: var(--c); font-size: 0.75rem; }
+.meal-summary dd { margin: 0; font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }
+
 .marked-list { display: grid; gap: 14px; }
 .marked-list li { display: flex; align-items: center; gap: 12px; }
 .marked-list button .muted { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }

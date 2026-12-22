@@ -3,7 +3,7 @@ import type { LogEntry } from '../db/db'
 import { removeEntry } from '../db/log'
 import { eatPlanned, type PlannedView } from '../db/plan'
 import { amountFromLabel, amountLabel, totalsFor, type Loggable } from '../lib/loggable'
-import { formatAmount } from '../lib/nutrition'
+import { addTotals, formatAmount, shortAmount } from '../lib/nutrition'
 import { FoodResults } from './FoodResults'
 import type { MealItem } from './ItemSheet'
 import { Sheet } from './Sheet'
@@ -11,6 +11,14 @@ import { showToast } from './Toast'
 
 /** "Yogurt, plain, whole milk" -> "Yogurt". The next step shows the full name. */
 const shortName = (name: string) => (name.length > 14 ? name.split(',')[0]! : name)
+
+const SUMMARY = [
+  { key: 'kcal', label: 'kcal', unit: '' },
+  { key: 'protein', label: 'Protein', unit: ' g' },
+  { key: 'carbs', label: 'Carbs', unit: ' g' },
+  { key: 'fat', label: 'Fat', unit: ' g' },
+  { key: 'salt', label: 'Salt', unit: ' g' },
+] as const
 
 interface Props {
   title: string
@@ -31,6 +39,8 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
   const [search, setSearch] = useState('')
   const showEntry = ({ name, item: { kind, id }, amountLabel: label, totals }: LogEntry) =>
     onShow({ name, kind, amount: amountFromLabel(label), totals, item: items.find((item) => item.kind === kind && item.id === id) })
+
+  const eaten = addTotals(entries.map((entry) => entry.totals))
 
   async function remove(entry: LogEntry) {
     try {
@@ -53,6 +63,14 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
   return (
     <Sheet title={title} done onClose={onClose}>
       <div className="meal-panel">
+        <dl className="meal-summary" aria-label="Logged in this meal">
+          {SUMMARY.map(({ key, label, unit }) => (
+            <div key={key} style={{ '--c': `var(--${key}, var(--muted))` } as React.CSSProperties}>
+              <dt>{label}</dt>
+              <dd>{shortAmount(key, eaten[key])}{unit}</dd>
+            </div>
+          ))}
+        </dl>
         <input
           className="search" type="search" placeholder="Search foods and recipes" aria-label="Search foods and recipes"
           value={search} onChange={(event) => setSearch(event.target.value)}

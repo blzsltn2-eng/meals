@@ -54,6 +54,13 @@ export function formatAmount(amount: Amount, unit: string, decimals = 0): string
   return amount.complete ? text : `at least ${text}`
 }
 
+/** Short enough for a narrow column: "12", "12+" when part of it is unknown, "?" when all of it is. */
+export function shortAmount(key: NutrientKey, { known, complete }: Amount): string {
+  const text = known.toLocaleString('en-GB', { maximumFractionDigits: key === 'kcal' ? 0 : 1 })
+  if (complete) return text
+  return text === '0' ? '?' : `${text}+`
+}
+
 /** "1.1 g salt", "at least 1.1 g salt" or "salt unknown". */
 export function formatSalt(salt: Amount): string {
   const text = formatAmount(salt, 'g', 1)

@@ -1,5 +1,5 @@
 import type { Loggable } from '../lib/loggable'
-import { NUTRIENT_KEYS, scaleTotals, type Amount, type NutrientKey, type Totals } from '../lib/nutrition'
+import { NUTRIENT_KEYS, scaleTotals, shortAmount, type NutrientKey, type Totals } from '../lib/nutrition'
 
 const HEADS: Record<NutrientKey, { short: string; full: string }> = {
   kcal: { short: 'kcal', full: 'Calories' },
@@ -9,13 +9,6 @@ const HEADS: Record<NutrientKey, { short: string; full: string }> = {
   salt: { short: 'Salt', full: 'Salt in grams' },
 }
 
-/** Short enough for a narrow column: "12", "12+" when part of it is unknown, "?" when all of it is. */
-function cell(key: NutrientKey, { known, complete }: Amount): string {
-  const text = known.toLocaleString('en-GB', { maximumFractionDigits: key === 'kcal' ? 0 : 1 })
-  if (complete) return text
-  return text === '0' ? '?' : `${text}+`
-}
-
 const grams = (value: number) => `${value.toLocaleString('en-GB', { maximumFractionDigits: value < 10 ? 1 : 0 })} g`
 
 /** What is in `portions` of a recipe. Shows nothing for a single food. */
@@ -23,7 +16,7 @@ export function IngredientTable({ item, portions }: { item: Loggable; portions: 
   if (item.ingredients.length === 0) return null
   const weight = item.ingredients.reduce((sum, ingredient) => sum + ingredient.grams, 0)
   const total = scaleTotals(item.perUnit, portions)
-  const cells = (totals: Totals) => NUTRIENT_KEYS.map((key) => <td key={key}>{cell(key, totals[key])}</td>)
+  const cells = (totals: Totals) => NUTRIENT_KEYS.map((key) => <td key={key}>{shortAmount(key, totals[key])}</td>)
 
   return (
     <div>
