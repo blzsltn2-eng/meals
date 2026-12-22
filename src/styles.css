@@ -1,0 +1,139 @@
+/* Design tokens: change a colour here and it changes everywhere. */
+:root {
+  --bg: #0e1311;
+  --card: #17201c;
+  --raised: #212c27;
+  --text: #eef5f1;
+  --muted: #9db0a7;
+  --mint: #6ee7b7;
+  --error: #ffa198;
+
+  --breakfast: #fbc768;
+  --lunch: #6ee7b7;
+  --dinner: #a9a4ff;
+  --snacks: #ff9fb8;
+
+  --radius: 24px;
+  --tabbar: 68px;
+
+  color-scheme: dark;
+  font-family: 'Manrope Variable', system-ui, sans-serif;
+  background: var(--bg);
+  color: var(--text);
+  line-height: 1.45;
+  -webkit-text-size-adjust: 100%;
+}
+
+*, *::before, *::after { box-sizing: border-box; }
+body, h1, h2, p, ul { margin: 0; }
+ul { padding: 0; list-style: none; }
+h1 { font-size: 2rem; font-weight: 750; letter-spacing: -0.03em; line-height: 1.2; }
+h2 { font-size: 1.0625rem; font-weight: 700; }
+.muted { color: var(--muted); }
+
+:focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
+
+.page {
+  display: grid;
+  gap: 16px;
+  max-width: 520px;
+  margin: 0 auto;
+  /* env(safe-area-*) is the space taken by the notch and the home bar */
+  padding: calc(24px + env(safe-area-inset-top)) 16px calc(var(--tabbar) + 24px + env(safe-area-inset-bottom));
+}
+
+.card {
+  display: grid;
+  gap: 12px;
+  padding: 20px;
+  border-radius: var(--radius);
+  background: var(--card);
+}
+
+.field {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+}
+.field-input {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 136px;
+  padding-right: 14px;
+  border-radius: 14px;
+  background: var(--raised);
+  color: var(--muted);
+}
+.field-input:focus-within { outline: 2px solid var(--mint); }
+.field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  padding: 0 0 0 14px;
+  border: 0;
+  outline: 0;
+  background: none;
+  color: var(--text);
+  /* At least 16px, otherwise iPhones zoom in when you tap the field */
+  font: 650 1.0625rem 'Manrope Variable', system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+}
+.field p { grid-column: 1 / -1; font-size: 0.875rem; text-align: right; }
+.field p:not(:empty) { margin-top: 6px; }
+.field-error { color: var(--error); }
+.field-saved { color: var(--mint); }
+
+.meals { display: grid; gap: 8px; }
+.meals li {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 52px;
+  padding: 0 16px;
+  border-radius: 16px;
+  background: var(--raised);
+  font-weight: 650;
+}
+.meals li::before {
+  content: '';
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--meal);
+}
+.meals .muted { margin-left: auto; font-size: 0.875rem; font-weight: 500; }
+
+.tabbar {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  justify-content: center;
+  padding-bottom: env(safe-area-inset-bottom);
+  background: var(--card);
+}
+.tabbar a {
+  display: grid;
+  flex: 0 1 130px;
+  place-content: center;
+  justify-items: center;
+  gap: 4px;
+  height: var(--tabbar);
+  color: var(--muted);
+  font-size: 0.75rem;
+  font-weight: 650;
+  text-decoration: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.tabbar a:focus-visible { outline-offset: -4px; border-radius: 16px; }
+.tabbar a[aria-current] { color: var(--mint); }
+.tabbar svg {
+  width: 24px;
+  height: 24px;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}

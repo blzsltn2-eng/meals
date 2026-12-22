@@ -1,0 +1,15 @@
+# Fitness and meal planner
+
+A private, offline-first app for phones. All data stays in the browser on your device.
+
+- `npm run dev`: start the app while developing
+- `npm test`: run the tests
+- `npm run build`: check types and build into `dist/`
+
+## Where things are
+
+- `src/lib`: calculations, with no screen or database code
+- `src/db`: the database and everything that reads or writes it
+- `src/pages`: one file per tab
+- `src/components`: parts shared between pages
+- `src/styles.css`: colours, spacing and all other styling
