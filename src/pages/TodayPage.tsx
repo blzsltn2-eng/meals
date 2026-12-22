@@ -3,6 +3,7 @@ import { AmountSheet } from '../components/AmountSheet'
 import { BackupSheet } from '../components/BackupSheet'
 import { CalorieRing } from '../components/CalorieRing'
 import { DayNav } from '../components/DayNav'
+import { ItemSheet, type MealItem } from '../components/ItemSheet'
 import { MealSheet } from '../components/MealSheet'
 import { SportCard } from '../components/SportCard'
 import type { Meal } from '../db/db'
@@ -26,6 +27,7 @@ type Open =
   | { sheet: 'backup' }
   | { sheet: 'meal'; meal: Meal }
   | { sheet: 'add'; item: Loggable; meal: Meal }
+  | { sheet: 'item'; shown: MealItem; meal: Meal }
   | null
 
 export function TodayPage() {
@@ -89,9 +91,11 @@ export function TodayPage() {
               entries={today.entries.filter((entry) => entry.meal === open.meal)}
               planned={today.planned.filter((item) => item.meal === open.meal)}
               quickAdd={today.quickAdd[open.meal]} items={today.items}
-              onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} onClose={close}
+              onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })}
+              onShow={(shown) => setOpen({ sheet: 'item', shown, meal: open.meal })} onClose={close}
             />
           )}
+          {open?.sheet === 'item' && <ItemSheet shown={open.shown} onClose={() => setOpen({ sheet: 'meal', meal: open.meal })} />}
         </>
       )}
       {open?.sheet === 'backup' && <BackupSheet onClose={close} />}

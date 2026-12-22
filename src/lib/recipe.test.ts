@@ -1,6 +1,7 @@
 import { expect, test } from 'vitest'
 import { checkFood, checkRecipe, type FoodDraft } from './forms'
-import { recipePortion } from './recipe'
+import { addTotals, sameTotals } from './nutrition'
+import { portionIngredients, recipePortion } from './recipe'
 
 const foods = new Map([
   ['rice', { per100g: { kcal: 350, protein: 7, carbs: 78, fat: 1, salt: 0 } }],
@@ -17,6 +18,17 @@ test('unknown salt and missing foods stay visible', () => {
   expect(withSauce.kcal).toEqual({ known: 400, complete: true })
   expect(withSauce.salt.complete).toBe(false)
   expect(recipePortion({ portions: 1, ingredients: [{ foodId: 'gone', grams: 100 }] }, foods).kcal.complete).toBe(false)
+})
+
+test('the ingredients of a portion add up to the portion', () => {
+  const recipe = { portions: 4, ingredients: [{ foodId: 'rice', grams: 300 }, { foodId: 'sauce', grams: 100 }, { foodId: 'gone', grams: 8 }] }
+  const named = new Map([...foods].map(([id, food]) => [id, { ...food, name: id }]))
+  const rows = portionIngredients(recipe, named)
+  expect(rows.map(({ name, grams }) => [name, grams])).toEqual([['rice', 75], ['sauce', 25], ['Deleted food', 2]])
+  expect(rows[0]!.totals.kcal.known).toBe(262.5)
+  const sum = addTotals(rows.map((row) => row.totals))
+  expect(sameTotals(sum, recipePortion(recipe, foods))).toBe(true)
+  expect(sameTotals(sum, { ...sum, kcal: { known: 400, complete: false } })).toBe(false)
 })
 
 const draft: FoodDraft = { name: ' Oats ', category: '', kcal: '380', protein: '13,5', carbs: '60', fat: '7', salt: '', portionGrams: '', homemade: null, atHome: false }

@@ -5,6 +5,7 @@ import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { parseDecimal } from '../lib/numbers'
 import { addTotals, formatAmount, formatSalt, formatSaltOfLimit, type Totals } from '../lib/nutrition'
 import { MEALS } from '../meals'
+import { IngredientTable } from './IngredientTable'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
@@ -76,6 +77,8 @@ export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount,
         </div>
       )}
 
+      <IngredientTable item={item} portions={amount ?? 0} />
+
       <div className="muted">
         <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>
         {day && after && (
@@ -86,7 +89,7 @@ export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount,
         )}
       </div>
 
-      <div className="actions">
+      <div className="actions stay">
         <button className="btn neutral" onClick={onClose}>Cancel</button>
         <button className="btn primary" disabled={amount === null || saving} onClick={add}>{submitLabel}</button>
       </div>

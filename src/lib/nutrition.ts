@@ -39,6 +39,12 @@ export function scaleTotals(totals: Totals, factor: number): Totals {
   return mapKeys((key) => ({ ...totals[key], known: totals[key].known * factor }))
 }
 
+/** Equal apart from rounding. */
+export function sameTotals(a: Totals, b: Totals): boolean {
+  return NUTRIENT_KEYS.every((key) =>
+    a[key].complete === b[key].complete && Math.abs(a[key].known - b[key].known) <= 0.05 + a[key].known * 0.02)
+}
+
 /** "3.2 g", "at least 3.2 g" when something is missing, or "unknown". */
 export function formatAmount(amount: Amount, unit: string, decimals = 0): string {
   // 'At least 0.0 g' would tell you nothing.

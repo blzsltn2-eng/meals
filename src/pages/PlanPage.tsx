@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { AmountSheet } from '../components/AmountSheet'
 import { FindFoodSheet } from '../components/FindFoodSheet'
+import { IngredientTable } from '../components/IngredientTable'
 import { NextWeekSheet } from '../components/NextWeekSheet'
 import { Sheet } from '../components/Sheet'
 import { ShoppingSheet } from '../components/ShoppingSheet'
@@ -167,6 +168,7 @@ export function PlanPage() {
       )}
       {open?.sheet === 'planned' && (
         <Sheet title={open.planned.loggable.name} detail={`${amountLabel(open.planned.item.kind, open.planned.amount)} · ${formatAmount(open.planned.totals.kcal, 'kcal')} · ${formatSalt(open.planned.totals.salt)}`} onClose={close}>
+          <IngredientTable item={open.planned.loggable} portions={open.planned.amount} />
           {selected <= today && (
             <button className="btn primary" onClick={() => run(() => eatPlanned(open.planned), 'Logged.')}>I ate this</button>
           )}

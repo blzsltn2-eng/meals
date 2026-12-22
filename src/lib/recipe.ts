@@ -7,6 +7,18 @@ interface Ingredient {
 
 const ALL_UNKNOWN: Nutrients = { kcal: null, protein: null, carbs: null, fat: null, salt: null }
 
+/** What goes into one portion, ingredient by ingredient. */
+export function portionIngredients(
+  recipe: { ingredients: Ingredient[]; portions: number },
+  foods: Map<string, { name: string; per100g: Nutrients }>,
+): { name: string; grams: number; totals: Totals }[] {
+  return recipe.ingredients.map(({ foodId, grams }) => {
+    const food = foods.get(foodId)
+    const share = grams / recipe.portions
+    return { name: food?.name ?? 'Deleted food', grams: share, totals: totalsForGrams(food?.per100g ?? ALL_UNKNOWN, share) }
+  })
+}
+
 /** Nutrition of one portion. An ingredient we can't find counts as unknown, never as zero. */
 export function recipePortion(
   recipe: { ingredients: Ingredient[]; portions: number },

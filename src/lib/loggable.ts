@@ -1,6 +1,6 @@
 import type { Food, ItemKind, Meal, Recipe } from '../db/db'
 import { scaleTotals, totalsForGrams, type Totals } from './nutrition'
-import { recipePortion } from './recipe'
+import { portionIngredients, recipePortion } from './recipe'
 
 /** A food or recipe in the one shape that logging needs. */
 export interface Loggable {
@@ -18,6 +18,8 @@ export interface Loggable {
   portionsLeft: number
   /** Meals a recipe is good for. Empty for foods. */
   suits: Meal[]
+  /** What is in one portion of a recipe. Empty for foods. */
+  ingredients: { name: string; grams: number; totals: Totals }[]
 }
 
 export function fromFood(food: Food): Loggable {
@@ -28,6 +30,7 @@ export function fromFood(food: Food): Loggable {
     hasPortion: food.portionGrams !== null,
     portionsLeft: 0,
     suits: [],
+    ingredients: [],
   }
 }
 
@@ -39,6 +42,7 @@ export function fromRecipe(recipe: Recipe, foods: Map<string, Food>): Loggable {
     hasPortion: true,
     portionsLeft: recipe.portionsLeft,
     suits: recipe.suits,
+    ingredients: portionIngredients(recipe, foods),
   }
 }
 
@@ -49,6 +53,9 @@ export function amountLabel(kind: ItemKind, amount: number): string {
   if (kind === 'food') return `${number} g`
   return `${number} ${number <= 1 ? 'portion' : 'portions'}`
 }
+
+/** The number back out of an amount label: "1.5 portions" -> 1.5. Log entries only keep the label. */
+export const amountFromLabel = (label: string) => Number.parseFloat(label)
 
 /**
  * Picks the quick-add buttons of one meal: what you log most often for that meal,

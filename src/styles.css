@@ -238,6 +238,17 @@ legend { margin-bottom: 5px; padding: 0; }
 .entries li + li { border-top: 1px solid var(--neutral); }
 .entries .muted { display: block; font-weight: 450; }
 
+.entry-name { min-width: 0; min-height: 56px; padding: 6px 0; border: 0; background: none; font-weight: 600; text-align: left; overflow-wrap: anywhere; }
+
+.ingredient-table { width: 100%; margin: 10px 0 6px; border-collapse: collapse; font-size: 0.8125rem; font-variant-numeric: tabular-nums; }
+.ingredient-table :is(th, td) { padding: 6px 0 6px 8px; text-align: right; vertical-align: top; font-weight: 500; }
+.ingredient-table tr > :first-child { padding-left: 0; text-align: left; overflow-wrap: anywhere; }
+.ingredient-table thead th { color: var(--c, var(--muted)); font-size: 0.75rem; }
+.ingredient-table tbody th { font-weight: 600; }
+.ingredient-table .muted { display: block; font-size: 0.75rem; font-weight: 450; }
+.ingredient-table :is(tbody, tfoot) tr { border-top: 1px solid var(--neutral); }
+.ingredient-table tfoot :is(th, td) { font-weight: 750; }
+
 .input-box select { appearance: none; padding-right: 14px; }
 .input-box select option { background: var(--card); }
 .input-box input[type='date'] { appearance: none; text-align: left; }
@@ -390,6 +401,14 @@ html:has(.sheet[open]) { overflow: hidden; }
 .meal-choice [aria-pressed='true'] { background: var(--mint-dim); }
 .actions { display: grid; grid-template-columns: 118px 1fr; gap: 8px; }
 
+/* Stays in reach while a long ingredient table scrolls behind it */
+.actions.stay {
+  position: sticky;
+  bottom: 0;
+  margin-bottom: calc(-20px - env(safe-area-inset-bottom));
+  padding: 8px 0 calc(20px + env(safe-area-inset-bottom));
+  background: var(--card);
+}
 .actions.even { grid-template-columns: 1fr 1fr; }
 .week-plan { border-top: 1px solid var(--neutral); margin-top: -8px; }
 .week-plan li { display: flex; align-items: center; min-height: 61px; padding: 4px 0; }
