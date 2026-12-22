@@ -48,7 +48,7 @@ function foodRow(food: Food): ListRow {
     name: food.name,
     category: food.category,
     createdAt: food.createdAt,
-    detail: `Per 100 g · ${formatSalt(salt)}`,
+    detail: `${food.homemade ? 'Homemade · per' : 'Per'} 100 g · ${formatSalt(salt)}`,
     kcal: formatAmount(kcal, 'kcal'),
   }
 }
@@ -94,6 +94,10 @@ export function RecipesPage() {
         ))}
       </div>
 
+      <button className="btn soft accent" onClick={() => setOpen({ kind: onFoods ? 'food' : 'edit-recipe' })}>
+        {onFoods ? '+ New food' : '+ New recipe'}
+      </button>
+
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
           {heading && <h2 className="label">{heading}</h2>}
@@ -109,13 +113,10 @@ export function RecipesPage() {
         <p className="card muted">{rows.length === 0 ? `No ${what} yet.` : `No ${what} match “${search.trim()}”.`}</p>
       )}
 
-      <button className="btn soft accent" onClick={() => setOpen({ kind: onFoods ? 'food' : 'edit-recipe' })}>
-        {onFoods ? '+ New food' : '+ New recipe'}
-      </button>
       {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change.</p>}
 
       {open?.kind === 'food' && (
-        <FoodEditor key={open.id} food={openFood} categories={categoriesOf(foodList)} onClose={close} />
+        <FoodEditor key={open.id} food={openFood} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
       )}
       {open?.kind === 'recipe' && openRecipe && (
         <RecipeSheet recipe={openRecipe} foods={foods} onClose={close} onEdit={() => setOpen({ kind: 'edit-recipe', id: openRecipe.id })} />

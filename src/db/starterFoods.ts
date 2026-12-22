@@ -8,9 +8,10 @@ export const starterId = (fdcId: number) => `usda-${fdcId}`
 export async function addStarterFoods(): Promise<void> {
   if ((await getSettings()).hasStarterFoods) return
   const { default: list } = await import('./starterFoods.json')
-  const foods = list.map(({ fdcId, ...values }: FoodValues & { fdcId: number }): Food => ({
+  const foods = list.map(({ fdcId, ...values }: Omit<FoodValues, 'homemade'> & { fdcId: number }): Food => ({
     ...values,
     id: starterId(fdcId),
+    homemade: null,
     source: 'usda',
     createdAt: 0, // sorts your own foods first under "Newest"
   }))

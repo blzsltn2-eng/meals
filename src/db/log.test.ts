@@ -8,7 +8,7 @@ import { logItem, removeEntry } from './log'
 beforeEach(() => Promise.all(db.tables.map((table) => table.clear())))
 
 async function chili(portionsLeft: number): Promise<Loggable> {
-  const foodId = await saveFood({ name: 'Beans', category: '', portionGrams: null, per100g: { kcal: 100, protein: 8, carbs: 15, fat: 1, salt: 0.5 } })
+  const foodId = await saveFood({ name: 'Beans', category: '', portionGrams: null, homemade: null, per100g: { kcal: 100, protein: 8, carbs: 15, fat: 1, salt: 0.5 } })
   await saveRecipe({ name: 'Chili', category: '', portions: 4, suits: ['lunch'], ingredients: [{ foodId, grams: 1600 }] })
   await db.recipes.toCollection().modify({ portionsLeft })
   return fromRecipe((await db.recipes.toArray())[0]!, new Map((await db.foods.toArray()).map((food) => [food.id, food])))

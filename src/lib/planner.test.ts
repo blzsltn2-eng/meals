@@ -64,7 +64,7 @@ describe('weekly planner', () => {
 
 test('shopping: uses cooked portions first, then buys whole rounds', () => {
   const food = (id: string, category: string): Food => ({
-    id, name: id, category, portionGrams: null, source: 'own', createdAt: 0, per100g: { kcal: 100, protein: 0, carbs: 0, fat: 0, salt: 0 },
+    id, name: id, category, portionGrams: null, homemade: null, source: 'own', createdAt: 0, per100g: { kcal: 100, protein: 0, carbs: 0, fat: 0, salt: 0 },
   })
   const foods = new Map([food('beans', 'Tins'), food('apple', 'Fruit')].map((item) => [item.id, item]))
   const chili: Recipe = {

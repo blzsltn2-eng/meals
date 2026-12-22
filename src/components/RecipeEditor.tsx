@@ -5,11 +5,11 @@ import { checkRecipe, type RecipeDraft } from '../lib/forms'
 import { parseDecimal } from '../lib/numbers'
 import { recipePortion } from '../lib/recipe'
 import { MEALS } from '../meals'
-import { arrangeRecipes } from '../lib/recipeList'
 import { confirmDelete, confirmDiscard } from './Confirm'
 import { ChoiceField } from './ChoiceField'
 import { focusFirstError } from './focusFirstError'
 import { FoodEditor } from './FoodEditor'
+import { IngredientFields } from './IngredientFields'
 import { NutrientList } from './NutrientList'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
@@ -36,13 +36,10 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
   const [draft, setDraft] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  const [search, setSearch] = useState('')
-  const [addingFood, setAddingFood] = useState(false)
+  /** Name typed so far for a new food; null while that form is closed. */
+  const [newFood, setNewFood] = useState<string | null>(null)
 
   const change = (changes: Partial<RecipeDraft>) => setDraft((old) => ({ ...old, ...changes }))
-
-  const unused = [...foods.values()].filter((food) => !draft.ingredients.some((item) => item.foodId === food.id))
-  const matches = search.trim() ? (arrangeRecipes(unused, search, 'name')[0]?.items.slice(0, 5) ?? []) : []
 
   // While typing, unfinished numbers count as 0 g so the preview keeps working.
   const preview = recipePortion(
@@ -52,11 +49,6 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
     },
     foods,
   )
-
-  function addIngredient(foodId: string, grams = 100) {
-    setDraft((old) => ({ ...old, ingredients: [...old.ingredients, { foodId, grams: String(grams) }] }))
-    setSearch('')
-  }
 
   async function close() {
     const changed = JSON.stringify(draft) !== JSON.stringify(start)
@@ -116,52 +108,10 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
             })}
           />
 
-          <fieldset>
-            <legend>Ingredients</legend>
-            {draft.ingredients.map(({ foodId, grams }, index) => {
-              const name = foods.get(foodId)?.name ?? 'Deleted food'
-              return (
-                <div key={foodId} className="ingredient">
-                  <span>{name}</span>
-                  <span className="input-box">
-                    <input
-                      type="text" inputMode="decimal" autoComplete="off" aria-label={`Grams of ${name}`}
-                      value={grams} aria-invalid={Boolean(errors[foodId])}
-                      onChange={(event) => change({
-                        ingredients: draft.ingredients.map((item, i) => (i === index ? { ...item, grams: event.target.value } : item)),
-                      })}
-                    />
-                    g
-                  </span>
-                  <button
-                    type="button" className="remove" aria-label={`Remove ${name}`}
-                    onClick={() => change({ ingredients: draft.ingredients.filter((_, i) => i !== index) })}
-                  >×</button>
-                  {errors[foodId] && <p className="field-error">{errors[foodId]}</p>}
-                </div>
-              )
-            })}
-
-            <input
-              className="search" type="search" placeholder="Search your foods to add one" aria-label="Search foods to add"
-              value={search} aria-invalid={Boolean(errors.ingredients && draft.ingredients.length === 0)}
-              onChange={(event) => setSearch(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key !== 'Enter') return
-                event.preventDefault() // Enter picks the first match instead of saving the recipe.
-                if (matches[0]) addIngredient(matches[0].id, matches[0].portionGrams ?? undefined)
-              }}
-            />
-            {errors.ingredients && draft.ingredients.length === 0 && <p className="field-error">{errors.ingredients}</p>}
-            {matches.map((food) => (
-              <button key={food.id} type="button" className="match" onClick={() => addIngredient(food.id, food.portionGrams ?? undefined)}>
-                {food.name}<span className="muted">{food.per100g.kcal ?? '?'} kcal / 100 g</span>
-              </button>
-            ))}
-            <button type="button" className="match accent" onClick={() => setAddingFood(true)}>
-              + New food{search.trim() && ` “${search.trim()}”`}
-            </button>
-          </fieldset>
+          <IngredientFields
+            ingredients={draft.ingredients} foods={foods} choices={[...foods.values()]} errors={errors}
+            onChange={(ingredients) => change({ ingredients })} onNewFood={setNewFood}
+          />
 
           {draft.ingredients.length > 0 && (
             <div>
@@ -179,10 +129,11 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
       </Sheet>
 
       {/* Outside the form above, because HTML forms can't be nested. */}
-      {addingFood && (
+      {newFood !== null && (
         <FoodEditor
-          startName={search.trim()} categories={foodCategories}
-          onClose={() => setAddingFood(false)} onSaved={(id) => addIngredient(id)}
+          startName={newFood} foods={foods} categories={foodCategories}
+          onClose={() => setNewFood(null)}
+          onSaved={(id) => setDraft((old) => ({ ...old, ingredients: [...old.ingredients, { foodId: id, grams: '100' }] }))}
         />
       )}
     </>

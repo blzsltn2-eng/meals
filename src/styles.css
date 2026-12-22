@@ -201,6 +201,8 @@ fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border:
 legend { margin-bottom: 5px; padding: 0; }
 .ingredient { display: grid; grid-template-columns: 1fr 104px 44px; align-items: center; gap: 0 6px; font-weight: 600; }
 .ingredient > span:first-child { overflow-wrap: anywhere; }
+.flavour { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
+.flavour input { width: 20px; height: 20px; accent-color: var(--mint); }
 .ingredient .field-error { grid-column: 1 / -1; padding-top: 4px; }
 .remove { height: 48px; border: 0; background: none; color: var(--muted); font-size: 1.375rem; }
 .sheet .search { height: 48px; background: var(--soft); }

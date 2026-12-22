@@ -1,3 +1,4 @@
+import { toBuy } from './homemade'
 import type { Food, PlannedMeal, Recipe } from '../db/db'
 
 export interface ShoppingLine {
@@ -10,14 +11,16 @@ export interface ShoppingLine {
 /**
  * What to buy for the planned days from `from` to `to`. Cooked portions are used up
  * first, by the earliest plans. What's missing is bought for whole rounds of cooking,
- * because you'd make the full recipe anyway.
+ * because you'd make the full recipe anyway. Homemade foods become their ingredients.
  */
 export function shoppingList(
   planned: PlannedMeal[], recipes: Recipe[], foods: Map<string, Food>, from: string, to: string, today: string,
 ): ShoppingLine[] {
   const start = from > today ? from : today // days that are over need no shopping
   const grams = new Map<string, number>()
-  const add = (foodId: string, amount: number) => grams.set(foodId, (grams.get(foodId) ?? 0) + amount)
+  const add = (id: string, amount: number) => {
+    for (const item of toBuy(id, amount, foods)) grams.set(item.foodId, (grams.get(item.foodId) ?? 0) + item.grams)
+  }
   const inWeek = planned.filter((meal) => meal.date >= start && meal.date <= to)
 
   for (const meal of inWeek) if (meal.item.kind === 'food') add(meal.item.id, meal.amount)

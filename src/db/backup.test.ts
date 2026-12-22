@@ -50,7 +50,7 @@ test('a version 1 backup, from before sport and planning, still works', async ()
   const old = {
     app: 'fitness-meal-planner', version: 1, exportedAt: '2026-12-22T10:00:00Z',
     data: {
-      foods: data.foods, logEntries: data.logEntries,
+      foods: data.foods.map(({ homemade: _, ...food }) => food), logEntries: data.logEntries,
       recipes: data.recipes.map(({ suits: _, ...recipe }) => ({ ...recipe, category: 'Breakfast' })),
       settings: [{ id, dailyKcal, saltLimitG, sportPercent, hasStarterFoods, lastBackupAt }],
     },
@@ -59,6 +59,7 @@ test('a version 1 backup, from before sport and planning, still works', async ()
   if (!result.ok) throw new Error(result.message)
   await restoreBackup(result.backup)
   expect((await db.recipes.toArray())[0]!.suits).toEqual(['breakfast'])
+  expect((await db.foods.toArray())[0]!.homemade).toBeNull()
   expect(await getSettings()).toMatchObject({ dailyKcal: 2345, activityFactor: 1.2, sex: null })
 })
 

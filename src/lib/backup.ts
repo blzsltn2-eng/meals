@@ -6,7 +6,7 @@ import { NUTRIENT_KEYS } from './nutrition'
 
 export const BACKUP_APP = 'fitness-meal-planner'
 /** Raise this when the shape of saved data changes, and convert older files below. */
-export const BACKUP_VERSION = 2
+export const BACKUP_VERSION = 3
 
 export interface BackupData {
   foods: Food[]
@@ -50,7 +50,9 @@ const itemRef = shape({ kind: oneOf('food', 'recipe'), id: text })
 const tables: Record<keyof BackupData, Check> = {
   foods: listOf(shape({
     id: text, name: text, category: text, per100g: everyNutrient(orNull(amount)),
-    portionGrams: orNull(positive), source: oneOf('usda', 'openfoodfacts', 'own'), createdAt: amount,
+    portionGrams: orNull(positive),
+    homemade: orNull(shape({ grams: positive, ingredients: listOf(shape({ foodId: text, grams: positive, flavourOnly: flag })) })),
+    source: oneOf('usda', 'openfoodfacts', 'own'), createdAt: amount,
   })),
   recipes: listOf(shape({
     id: text, name: text, category: text, ingredients: listOf(shape({ foodId: text, grams: amount })),
@@ -81,20 +83,19 @@ const tables: Record<keyof BackupData, Check> = {
 
 /** Brings a file from an older version of the app up to date. Damaged parts are left for the checks to find. */
 function upgrade(backup: Backup): Backup {
-  if (backup.version >= 2) return backup
-  const data = backup.data as Partial<BackupData>
-  const each = <T extends object>(list: T[] | undefined, change: (item: T) => T) =>
+  const each = <T extends object>(list: T[], change: (item: T) => T) =>
     Array.isArray(list) ? list.map((item) => (typeof item === 'object' && item !== null ? change(item) : item)) : list
-  return {
-    ...backup,
-    version: 2,
-    data: {
-      activities: [], workouts: [], weights: [], plannedMeals: [], plannedSport: [], shopping: [],
+  let { data } = backup
+  if (backup.version < 2) {
+    data = {
       ...data,
+      activities: [], workouts: [], weights: [], plannedMeals: [], plannedSport: [], shopping: [],
       recipes: each(data.recipes, (recipe) => ({ ...recipe, suits: recipe.suits ?? guessMeals(String(recipe.category)) })),
       settings: each(data.settings, (settings) => ({ ...DEFAULT_SETTINGS, ...settings })),
-    } as BackupData,
+    }
   }
+  if (backup.version < 3) data = { ...data, foods: each(data.foods, (food) => ({ ...food, homemade: food.homemade ?? null })) }
+  return { ...backup, version: BACKUP_VERSION, data }
 }
 
 export type ParsedBackup = { ok: true; backup: Backup } | { ok: false; message: string }

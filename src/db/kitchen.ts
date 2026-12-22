@@ -21,15 +21,18 @@ export async function saveFood(values: FoodValues, id?: string): Promise<string>
   return newId
 }
 
-/** Deletes a food unless recipes need it. Returns the names of those recipes; empty means deleted. */
+/** Deletes a food unless something is made with it. Returns those names; empty means deleted. */
 export async function deleteFood(id: string): Promise<string[]> {
   return db.transaction('rw', db.foods, db.recipes, db.plannedMeals, async () => {
-    const using = await db.recipes.filter((recipe) => recipe.ingredients.some((item) => item.foodId === id)).toArray()
+    const using = [
+      ...await db.recipes.filter((recipe) => recipe.ingredients.some((item) => item.foodId === id)).toArray(),
+      ...await db.foods.filter((food) => food.homemade?.ingredients.some((item) => item.foodId === id) ?? false).toArray(),
+    ]
     if (using.length === 0) {
       await db.foods.delete(id)
       await db.plannedMeals.filter(({ item }) => item.kind === 'food' && item.id === id).delete()
     }
-    return using.map((recipe) => recipe.name)
+    return using.map((item) => item.name)
   })
 }
 

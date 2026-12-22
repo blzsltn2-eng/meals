@@ -1,9 +1,13 @@
 import { useState } from 'react'
 import type { Food } from '../db/db'
 import { deleteFood, saveFood } from '../db/kitchen'
-import { checkFood, type FoodDraft } from '../lib/forms'
+import { checkFood, checkHomemade, type FoodDraft, type HomemadeDraft } from '../lib/forms'
+import { contains, homemadePer100g } from '../lib/homemade'
+import { NUTRIENT_KEYS } from '../lib/nutrition'
+import { ChoiceField } from './ChoiceField'
 import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
+import { IngredientFields } from './IngredientFields'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
@@ -12,6 +16,7 @@ interface Props {
   /** Leave out to make a new food. */
   food?: Food
   startName?: string
+  foods: Map<string, Food>
   categories: string[]
   onClose: () => void
   onSaved?: (id: string) => void
@@ -19,7 +24,7 @@ interface Props {
 
 const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-export function FoodEditor({ food, startName = '', categories, onClose, onSaved }: Props) {
+export function FoodEditor({ food, startName = '', foods, categories, onClose, onSaved }: Props) {
   const [start] = useState<FoodDraft>(() => ({
     name: food?.name ?? startName,
     category: food?.category ?? '',
@@ -29,16 +34,48 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
     fat: text(food?.per100g.fat),
     salt: text(food?.per100g.salt),
     portionGrams: text(food?.portionGrams),
+    homemade: food?.homemade
+      ? { grams: text(food.homemade.grams), ingredients: food.homemade.ingredients.map((item) => ({ ...item, grams: text(item.grams) })) }
+      : null,
   }))
   const [draft, setDraft] = useState(start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
+  /** Remembered, so switching to "I buy it" and back loses nothing. */
+  const [lastHomemade, setLastHomemade] = useState<HomemadeDraft>({ grams: '1000', ingredients: [] })
+  /** Name typed so far for a new ingredient; null while that form is closed. */
+  const [newFood, setNewFood] = useState<string | null>(null)
 
-  const field = (key: keyof FoodDraft) => ({
+  const field = (key: Exclude<keyof FoodDraft, 'homemade'>) => ({
     value: draft[key],
     error: errors[key],
     onChange: (value: string) => setDraft((old) => ({ ...old, [key]: value })),
   })
+
+  const { homemade } = draft
+  const setHomemade = (value: HomemadeDraft | null) => setDraft((old) => ({ ...old, homemade: value }))
+
+  function chooseSource(source: 'bought' | 'homemade') {
+    if ((source === 'homemade') === (homemade !== null)) return
+    if (homemade) setLastHomemade(homemade)
+    setHomemade(source === 'homemade' ? lastHomemade : null)
+  }
+
+  function workOut() {
+    const result = homemade && checkHomemade(homemade)
+    if (!result) return
+    if (!result.ok) {
+      setErrors(result.errors)
+      return
+    }
+    const totals = homemadePer100g(result.value, foods)
+    // An incomplete sum would look too low, so those values stay unknown.
+    const values = Object.fromEntries(
+      NUTRIENT_KEYS.map((key) => [key, totals[key].complete ? String(Number(totals[key].known.toFixed(key === 'salt' ? 2 : 1))) : '']),
+    )
+    setErrors({})
+    setDraft((old) => ({ ...old, ...values }))
+  }
 
   async function close() {
     const changed = JSON.stringify(draft) !== JSON.stringify(start)
@@ -70,7 +107,7 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
     if (!food || !(await confirmDelete(food.name))) return
     try {
       const usedIn = await deleteFood(food.id)
-      if (usedIn.length > 0) showToast(`Remove it from these recipes first: ${usedIn.join(', ')}.`)
+      if (usedIn.length > 0) showToast(`Remove it from these first: ${usedIn.join(', ')}.`)
       else onClose()
     } catch {
       showToast("Couldn't delete it. Try again.")
@@ -78,10 +115,36 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
   }
 
   return (
-    <Sheet title={food ? 'Edit food' : 'New food'} detail="Values per 100 g, from the label" onClose={close}>
+    <>
+    <Sheet title={food ? 'Edit food' : 'New food'} onClose={close}>
       <form className="form" noValidate onSubmit={save}>
         <TextField label="Name" {...field('name')} />
         <TextField label="Category" placeholder="Optional" suggestions={categories} {...field('category')} />
+        <ChoiceField
+          label="Where it comes from" value={homemade ? 'homemade' : 'bought'} onChange={chooseSource}
+          options={[{ value: 'bought', label: 'I buy it' }, { value: 'homemade', label: 'I make it' }]}
+        />
+        {homemade && (
+          <>
+            <TextField
+              label="One batch makes (1 ml is about 1 g)" unit="g" numeric value={homemade.grams} error={errors.makes}
+              onChange={(grams) => setHomemade({ ...homemade, grams })}
+            />
+            <IngredientFields
+              ingredients={homemade.ingredients} foods={foods} errors={errors} withFlavourOnly
+              choices={[...foods.values()].filter((other) => !food || !contains(other.id, food.id, foods))}
+              onChange={(ingredients) => setHomemade({ ...homemade, ingredients })} onNewFood={setNewFood}
+            />
+            <p className="small muted">Your shopping list shows these ingredients instead of this food.</p>
+          </>
+        )}
+        <p className="label">{homemade ? 'Values per 100 g, finished' : 'Values per 100 g, from the label'}</p>
+        {homemade && (
+          <>
+            <button type="button" className="btn soft accent" onClick={workOut}>Work out from ingredients</button>
+            <p className="small muted">“Flavour only” counts as 0. A little fat and protein does stay behind, so change the numbers if you know better.</p>
+          </>
+        )}
         <div className="form-grid">
           <TextField label="Calories" unit="kcal" numeric {...field('kcal')} />
           <TextField label="Protein" unit="g" numeric placeholder="Unknown" {...field('protein')} />
@@ -90,7 +153,7 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
           <TextField label="Salt" unit="g" numeric placeholder="Unknown" {...field('salt')} />
           <TextField label="Usual portion" unit="g" numeric placeholder="Optional" {...field('portionGrams')} />
         </div>
-        <p className="small muted">Type 0 only if the label says 0. If the label shows sodium, multiply it by 2.5 to get salt.</p>
+        {!homemade && <p className="small muted">Type 0 only if the label says 0. If the label shows sodium, multiply it by 2.5 to get salt.</p>}
         <div className="actions">
           <button type="button" className="btn neutral" onClick={close}>Cancel</button>
           <button className="btn primary" disabled={saving}>Save food</button>
@@ -98,5 +161,16 @@ export function FoodEditor({ food, startName = '', categories, onClose, onSaved 
         {food && <button type="button" className="btn danger" onClick={remove}>Delete food</button>}
       </form>
     </Sheet>
+
+    {/* Outside the form above, because HTML forms can't be nested. */}
+    {newFood !== null && (
+      <FoodEditor
+        startName={newFood} foods={foods} categories={categories} onClose={() => setNewFood(null)}
+        onSaved={(id) => setDraft((old) => old.homemade
+          ? { ...old, homemade: { ...old.homemade, ingredients: [...old.homemade.ingredients, { foodId: id, grams: '100' }] } }
+          : old)}
+      />
+    )}
+    </>
   )
 }

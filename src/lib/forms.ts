@@ -1,5 +1,5 @@
 import { parseDecimal } from './numbers'
-import type { Meal } from '../db/db'
+import type { Homemade, Meal } from '../db/db'
 import { NUTRIENT_KEYS, type NutrientKey, type Nutrients } from './nutrition'
 
 /**
@@ -12,13 +12,40 @@ function finish<T>(errors: Record<string, string>, value: T): Checked<T> {
   return Object.keys(errors).length > 0 ? { ok: false, errors } : { ok: true, value }
 }
 
-export type FoodDraft = Record<'name' | 'category' | 'portionGrams' | NutrientKey, string>
+export interface HomemadeDraft {
+  grams: string
+  ingredients: { foodId: string; grams: string; flavourOnly?: boolean }[]
+}
+
+export interface FoodDraft extends Record<'name' | 'category' | 'portionGrams' | NutrientKey, string> {
+  homemade: HomemadeDraft | null
+}
 
 export interface FoodValues {
   name: string
   category: string
   per100g: Nutrients
   portionGrams: number | null
+  homemade: Homemade | null
+}
+
+/** Grams errors use the food's id as their key. */
+function checkIngredients(list: { foodId: string; grams: string }[], errors: Record<string, string>) {
+  if (list.length === 0) errors.ingredients = 'Add at least one ingredient.'
+  return list.map(({ foodId, grams }) => {
+    const value = parseDecimal(grams)
+    if (!value || value > 20000) errors[foodId] = 'Enter the grams.'
+    return { foodId, grams: value ?? 0 }
+  })
+}
+
+export function checkHomemade(draft: HomemadeDraft): Checked<Homemade> {
+  const errors: Record<string, string> = {}
+  const grams = parseDecimal(draft.grams)
+  if (!grams || grams > 50000) errors.makes = 'Enter how much it makes.'
+  const ingredients = checkIngredients(draft.ingredients, errors)
+    .map((item, index) => ({ ...item, flavourOnly: draft.ingredients[index]?.flavourOnly ?? false }))
+  return finish(errors, { grams: grams ?? 0, ingredients })
 }
 
 export function checkFood(draft: FoodDraft): Checked<FoodValues> {
@@ -52,7 +79,13 @@ export function checkFood(draft: FoodDraft): Checked<FoodValues> {
     if (!portionGrams || portionGrams > 5000) errors.portionGrams = 'Enter 1 to 5000 g, or leave empty.'
   }
 
-  return finish(errors, { name: draft.name.trim(), category: draft.category.trim(), per100g, portionGrams })
+  const homemade = draft.homemade && checkHomemade(draft.homemade)
+  if (homemade && !homemade.ok) Object.assign(errors, homemade.errors)
+
+  return finish(errors, {
+    name: draft.name.trim(), category: draft.category.trim(), per100g, portionGrams,
+    homemade: homemade?.ok ? homemade.value : null,
+  })
 }
 
 export interface RecipeDraft {
@@ -71,7 +104,6 @@ export interface RecipeValues {
   ingredients: { foodId: string; grams: number }[]
 }
 
-/** Grams errors use the food's id as their key. */
 export function checkRecipe(draft: RecipeDraft): Checked<RecipeValues> {
   const errors: Record<string, string> = {}
   if (!draft.name.trim()) errors.name = 'Enter a name.'
@@ -83,12 +115,7 @@ export function checkRecipe(draft: RecipeDraft): Checked<RecipeValues> {
 
   if (draft.suits.length === 0) errors.suits = 'Choose at least one meal.'
 
-  if (draft.ingredients.length === 0) errors.ingredients = 'Add at least one ingredient.'
-  const ingredients = draft.ingredients.map(({ foodId, grams }) => {
-    const value = parseDecimal(grams)
-    if (!value || value > 20000) errors[foodId] = 'Enter the grams.'
-    return { foodId, grams: value ?? 0 }
-  })
+  const ingredients = checkIngredients(draft.ingredients, errors)
 
   return finish(errors, { name: draft.name.trim(), category: draft.category.trim(), portions: portions ?? 1, suits: draft.suits, ingredients })
 }

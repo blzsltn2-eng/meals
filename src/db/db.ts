@@ -7,6 +7,14 @@ export type Meal = 'breakfast' | 'lunch' | 'dinner' | 'snacks'
 
 export type ItemKind = 'food' | 'recipe'
 
+/** How you make a food yourself, like a broth. */
+export interface Homemade {
+  /** What one batch makes. */
+  grams: number
+  /** `flavourOnly` is bought and cooked, but taken out again (bones in a broth). */
+  ingredients: { foodId: string; grams: number; flavourOnly: boolean }[]
+}
+
 export interface Food {
   id: string
   name: string
@@ -14,6 +22,8 @@ export interface Food {
   per100g: Nutrients
   /** Weight of one usual portion, for example 60 g for an egg. */
   portionGrams: number | null
+  /** Null for food you buy. */
+  homemade: Homemade | null
   source: 'usda' | 'openfoodfacts' | 'own'
   createdAt: number
 }
@@ -162,3 +172,10 @@ db.version(2)
       recipe.suits ??= guessMeals(recipe.category)
     }),
   )
+
+// Version 3: foods can be homemade. No new tables or indexes.
+db.version(3).upgrade((change) =>
+  change.table<Food>('foods').toCollection().modify((food) => {
+    food.homemade ??= null
+  }),
+)
