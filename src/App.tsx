@@ -7,6 +7,7 @@ import { RecipesPage } from './pages/RecipesPage'
 import { SportPage } from './pages/SportPage'
 import { TodayPage } from './pages/TodayPage'
 import { useRoute, type Tab } from './useRoute'
+import { useSwipe } from './useSwipe'
 
 const pages: Record<Tab, () => React.JSX.Element> = {
   today: TodayPage,
@@ -18,6 +19,7 @@ const pages: Record<Tab, () => React.JSX.Element> = {
 export function App() {
   const { tab } = useRoute()
   const Page = pages[tab]
+  const pageRef = useSwipe(tab)
 
   useEffect(() => {
     window.scrollTo(0, 0)
@@ -25,7 +27,7 @@ export function App() {
 
   return (
     <>
-      <main className="page">
+      <main className="page" ref={pageRef}>
         <Page />
       </main>
       <TabBar active={tab} />

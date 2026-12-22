@@ -56,8 +56,12 @@ strong { font-weight: 750; }
 :focus-visible { outline: 2px solid var(--mint); outline-offset: 2px; }
 
 /* ---- Page frame ---- */
+html { overflow-x: clip; } /* a page being swiped may stick out */
 .page {
   display: grid;
+  align-content: start;
+  min-height: 100dvh; /* so you can swipe below short pages too */
+  touch-action: pan-y pinch-zoom; /* the browser scrolls, we handle sideways swipes */
   gap: 10px;
   max-width: 520px;
   margin: 0 auto;
