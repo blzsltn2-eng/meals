@@ -34,7 +34,7 @@ export function ActivitySheet({ activity, weightKg, onClose }: { activity?: Acti
       title={activity ? 'Edit activity' : 'New activity'} draft={[name, detail, kcal]} onSave={save} onClose={onClose}
       remove={activity && { name: activity.name, label: 'Delete activity', action: () => deleteActivity(activity.id) }}
     >
-      <TextField label="Name" value={name} onChange={setName} error={errors.name} />
+      <TextField label="Activity" value={name} onChange={setName} error={errors.name} />
       <TextField label="Details" placeholder="Optional" value={detail} onChange={setDetail} />
       <TextField
         label="Active calories per hour" unit="kcal" numeric value={kcal} onChange={setKcal} error={errors.kcal}

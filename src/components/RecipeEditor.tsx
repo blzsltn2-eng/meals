@@ -89,7 +89,7 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
     <>
       <Sheet title={recipe ? 'Edit recipe' : 'New recipe'} onClose={close}>
         <form className="form" noValidate onSubmit={save}>
-          <TextField label="Name" value={draft.name} error={errors.name} onChange={(name) => change({ name })} />
+          <TextField label="Recipe" value={draft.name} error={errors.name} onChange={(name) => change({ name })} />
           <div className="form-grid wide-first">
             <TextField
               label="Category" placeholder="Optional" suggestions={recipeCategories}

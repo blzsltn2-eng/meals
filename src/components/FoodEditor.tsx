@@ -118,7 +118,7 @@ export function FoodEditor({ food, startName = '', foods, categories, onClose, o
     <>
     <Sheet title={food ? 'Edit food' : 'New food'} onClose={close}>
       <form className="form" noValidate onSubmit={save}>
-        <TextField label="Name" {...field('name')} />
+        <TextField label="Food" {...field('name')} />
         <TextField label="Category" placeholder="Optional" suggestions={categories} {...field('category')} />
         <ChoiceField
           label="Where it comes from" value={homemade ? 'homemade' : 'bought'} onChange={chooseSource}

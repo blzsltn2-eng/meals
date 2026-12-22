@@ -1,6 +1,7 @@
 import { useId } from 'react'
 
 interface Props {
+  /** Avoid plain "Name": phones then offer your contact details, even with autocomplete off. */
   label: string
   value: string
   onChange: (value: string) => void
