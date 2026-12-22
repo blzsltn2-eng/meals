@@ -6,7 +6,7 @@ import { NUTRIENT_KEYS } from './nutrition'
 
 export const BACKUP_APP = 'fitness-meal-planner'
 /** Raise this when the shape of saved data changes, and convert older files below. */
-export const BACKUP_VERSION = 4
+export const BACKUP_VERSION = 5
 
 export interface BackupData {
   foods: Food[]
@@ -52,7 +52,7 @@ const tables: Record<keyof BackupData, Check> = {
     id: text, name: text, category: text, per100g: everyNutrient(orNull(amount)),
     portionGrams: orNull(positive),
     homemade: orNull(shape({ grams: positive, ingredients: listOf(shape({ foodId: text, grams: positive, flavourOnly: flag })) })),
-    atHome: flag, source: oneOf('usda', 'openfoodfacts', 'own', 'ai'), createdAt: amount,
+    atHome: flag, barcode: orNull(text), source: oneOf('usda', 'openfoodfacts', 'own', 'ai'), createdAt: amount,
   })),
   recipes: listOf(shape({
     id: text, name: text, category: text, ingredients: listOf(shape({ foodId: text, grams: amount })),
@@ -96,6 +96,7 @@ function upgrade(backup: Backup): Backup {
   }
   if (backup.version < 3) data = { ...data, foods: each(data.foods, (food) => ({ ...food, homemade: food.homemade ?? null })) }
   if (backup.version < 4) data = { ...data, foods: each(data.foods, (food) => ({ ...food, atHome: food.atHome ?? isHousehold(String(food.name)) })) }
+  if (backup.version < 5) data = { ...data, foods: each(data.foods, (food) => ({ ...food, barcode: food.barcode ?? null })) }
   return { ...backup, version: BACKUP_VERSION, data }
 }
 

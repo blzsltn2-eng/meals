@@ -21,3 +21,8 @@ export function arrangeRecipes<T extends Listed>(recipes: T[], search: string, s
   }
   return [...groups].sort(([a], [b]) => a.localeCompare(b)).map(([heading, items]) => ({ heading, items }))
 }
+
+/** The categories in use, for suggestions. */
+export function categoriesOf(items: { category: string }[]): string[] {
+  return [...new Set(items.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
+}

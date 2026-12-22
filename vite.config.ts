@@ -8,7 +8,14 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       // Everything the app needs is stored on the first visit, so it works offline.
-      workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'] },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,woff2,png}'],
+        // The barcode reader is 1 MB, so it's only stored once you scan something.
+        runtimeCaching: [{
+          urlPattern: /\.wasm$/, handler: 'CacheFirst',
+          options: { cacheName: 'barcode-reader', expiration: { maxEntries: 1 } },
+        }],
+      },
       manifest: {
         name: 'Fitness and meals',
         short_name: 'Meals',

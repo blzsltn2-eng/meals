@@ -331,6 +331,13 @@ legend { margin-bottom: 5px; padding: 0; }
 /* Tall enough that the search field stays put while the results change */
 .meal-panel { display: grid; align-content: start; gap: 16px; min-height: 56dvh; }
 
+.search-row { display: grid; grid-template-columns: 1fr 56px; gap: 8px; }
+.search-row .btn { padding: 0; }
+.search-row svg { width: 26px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.camera { position: relative; overflow: hidden; border-radius: 18px; background: #000; }
+.camera video { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; }
+.camera::after { content: ''; position: absolute; inset: 25% 10%; border: 2px solid var(--mint); border-radius: 14px; }
+.camera p { position: absolute; inset: auto 0 10px; font-size: 0.875rem; font-weight: 600; text-align: center; text-shadow: 0 1px 4px #000; }
 .meal-summary { display: flex; justify-content: space-between; gap: 6px; margin: 0; }
 .meal-summary dt { color: var(--c); font-size: 0.75rem; }
 .meal-summary dd { margin: 0; font-size: 0.9375rem; font-weight: 700; white-space: nowrap; }

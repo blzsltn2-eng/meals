@@ -29,13 +29,14 @@ interface Props {
   /** Everything the search looks through. */
   items: Loggable[]
   onPick: (item: Loggable) => void
+  onScan: () => void
   /** Tapped something that is already in the meal. */
   onShow: (shown: MealItem) => void
   onClose: () => void
 }
 
 /** One meal of a day: add to it, and see or remove what is in it. */
-export function MealSheet({ title, entries, planned, quickAdd, items, onPick, onShow, onClose }: Props) {
+export function MealSheet({ title, entries, planned, quickAdd, items, onPick, onScan, onShow, onClose }: Props) {
   const [search, setSearch] = useState('')
   const showEntry = ({ name, item: { kind, id }, amountLabel: label, totals }: LogEntry) =>
     onShow({ name, kind, amount: amountFromLabel(label), totals, item: items.find((item) => item.kind === kind && item.id === id) })
@@ -71,10 +72,15 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
             </div>
           ))}
         </dl>
-        <input
-          className="search" type="search" placeholder="Search foods and recipes" aria-label="Search foods and recipes"
-          value={search} onChange={(event) => setSearch(event.target.value)}
-        />
+        <div className="search-row">
+          <input
+            className="search" type="search" placeholder="Search foods and recipes" aria-label="Search foods and recipes"
+            value={search} onChange={(event) => setSearch(event.target.value)}
+          />
+          <button className="btn soft accent" aria-label="Scan barcode" onClick={onScan}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 8V5h3M18 5h3v3M21 16v3h-3M6 19H3v-3M7 9v6M10.5 9v6M13.5 9v6M17 9v6" /></svg>
+          </button>
+        </div>
         {search.trim() ? <FoodResults items={items} search={search} onPick={onPick} /> : (
           <>
             {planned.length > 0 && (

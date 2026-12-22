@@ -10,8 +10,8 @@ export function useKitchen(): { foods: Map<string, Food>; recipes: Recipe[] } | 
   })
 }
 
-/** Adds a food, or changes the one with this id. Returns its id. */
-export async function saveFood(values: FoodValues, id?: string): Promise<string> {
+/** Adds a food, or changes the one with this id. `scanned` is for a new food from a barcode. Returns its id. */
+export async function saveFood(values: FoodValues, id?: string, scanned?: { barcode: string; found: boolean }): Promise<string> {
   if (id) {
     // Saving the form means a person has looked at the values.
     const checked = (await db.foods.get(id))?.source === 'ai' ? { source: 'own' as const } : {}
@@ -19,13 +19,13 @@ export async function saveFood(values: FoodValues, id?: string): Promise<string>
     return id
   }
   const newId = crypto.randomUUID()
-  await db.foods.add({ ...values, id: newId, source: 'own', createdAt: Date.now() })
+  await db.foods.add({ ...values, id: newId, barcode: scanned?.barcode ?? null, source: scanned?.found ? 'openfoodfacts' : 'own', createdAt: Date.now() })
   return newId
 }
 
 /** Adds foods with an AI's values, all or none. Returns their ids in the same order. */
 export async function addAiFoods(list: FoodValues[]): Promise<string[]> {
-  const foods = list.map((values): Food => ({ ...values, id: crypto.randomUUID(), source: 'ai', createdAt: Date.now() }))
+  const foods = list.map((values): Food => ({ ...values, id: crypto.randomUUID(), barcode: null, source: 'ai', createdAt: Date.now() }))
   await db.foods.bulkAdd(foods)
   return foods.map((food) => food.id)
 }

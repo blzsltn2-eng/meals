@@ -31,3 +31,12 @@ test('editing a recipe keeps the portions left, which never go below zero', asyn
   await changePortionsLeft(id, -10)
   expect((await db.recipes.get(id))!.portionsLeft).toBe(0)
 })
+
+test('a scanned food remembers its barcode, also after editing', async () => {
+  const id = await saveFood(rice, undefined, { barcode: '3017620422003', found: true })
+  await saveFood({ ...rice, name: 'Better rice' }, id)
+  expect(await db.foods.get(id)).toMatchObject({ name: 'Better rice', barcode: '3017620422003', source: 'openfoodfacts' })
+  // Not in the database, so typed from the label.
+  expect(await db.foods.get(await saveFood(rice, undefined, { barcode: '96385074', found: false }))).toMatchObject({ barcode: '96385074', source: 'own' })
+  expect(await db.foods.get(await saveFood(rice))).toMatchObject({ barcode: null })
+})

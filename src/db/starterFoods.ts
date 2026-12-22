@@ -14,6 +14,7 @@ export async function addStarterFoods(): Promise<void> {
     id: starterId(fdcId),
     homemade: null,
     atHome: isHousehold(values.name),
+    barcode: null,
     source: 'usda',
     createdAt: 0, // sorts your own foods first under "Newest"
   }))

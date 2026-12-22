@@ -7,6 +7,7 @@ import { ChoiceField } from './ChoiceField'
 import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
 import { IngredientFields } from './IngredientFields'
+import type { Scanned } from './ScanSheet'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
@@ -17,6 +18,8 @@ interface Props {
   startName?: string
   /** A new food that is already filled in, for example by an AI. */
   startDraft?: FoodDraft
+  /** Set when the new food comes from a barcode. */
+  scanned?: Scanned
   foods: Map<string, Food>
   categories: string[]
   onClose: () => void
@@ -25,7 +28,7 @@ interface Props {
 
 const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-export function FoodEditor({ food, startName = '', startDraft, foods, categories, onClose, onSaved }: Props) {
+export function FoodEditor({ food, startName = '', startDraft, scanned, foods, categories, onClose, onSaved }: Props) {
   const [start] = useState<FoodDraft>(() => ({
     name: food?.name ?? startName,
     category: food?.category ?? '',
@@ -92,7 +95,7 @@ export function FoodEditor({ food, startName = '', startDraft, foods, categories
     }
     setSaving(true)
     try {
-      const id = await saveFood(result.value, food?.id)
+      const id = await saveFood(result.value, food?.id, scanned)
       onSaved?.(id)
       onClose()
     } catch {
@@ -116,6 +119,14 @@ export function FoodEditor({ food, startName = '', startDraft, foods, categories
     <>
     <Sheet title={food ? 'Edit food' : 'New food'} onClose={close}>
       <form className="form" noValidate onSubmit={save}>
+        {scanned && (
+          <p className={scanned.found ? 'small muted' : 'small over'}>
+            {scanned.found
+              ? 'From Open Food Facts, which is written by volunteers. Compare the values with the label before you save. Empty means unknown.'
+              : 'No details found for this barcode. Copy the values from the label; next time you scan it, the app will know it.'}
+            {' '}Barcode: {scanned.barcode}.
+          </p>
+        )}
         <TextField label="Food" {...field('name')} />
         <TextField label="Category" placeholder="Optional" suggestions={categories} {...field('category')} />
         <ChoiceField

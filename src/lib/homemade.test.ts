@@ -4,7 +4,7 @@ import { contains, homemadePer100g, toBuy } from './homemade'
 import { shoppingList } from './shopping'
 
 const food = (id: string, kcal: number | null, homemade: Food['homemade'] = null): Food => ({
-  id, name: id, category: '', portionGrams: null, homemade, atHome: false, source: 'own', createdAt: 0,
+  id, name: id, category: '', portionGrams: null, homemade, atHome: false, barcode: null, source: 'own', createdAt: 0,
   per100g: { kcal, protein: 0, carbs: 0, fat: 0, salt: 0 },
 })
 const broth = { grams: 500, ingredients: [{ foodId: 'wings', grams: 200, flavourOnly: true }, { foodId: 'miso', grams: 20, flavourOnly: false }] }

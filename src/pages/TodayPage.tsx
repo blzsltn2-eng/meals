@@ -3,17 +3,20 @@ import { AmountSheet } from '../components/AmountSheet'
 import { BackupSheet } from '../components/BackupSheet'
 import { CalorieRing } from '../components/CalorieRing'
 import { DayNav } from '../components/DayNav'
+import { FoodEditor } from '../components/FoodEditor'
 import { ItemSheet, type MealItem } from '../components/ItemSheet'
 import { MealSheet } from '../components/MealSheet'
+import { ScanSheet, type Scanned } from '../components/ScanSheet'
 import { SportCard } from '../components/SportCard'
-import type { Meal } from '../db/db'
+import type { ItemKind, Meal } from '../db/db'
 import { logItem } from '../db/log'
 import { useDay, type DayData } from '../db/today'
 import { dayName, longDate } from '../lib/dates'
 import { macroTargets } from '../lib/energy'
 import { formatKcal } from '../lib/format'
-import type { Loggable } from '../lib/loggable'
+import type { FoodDraft } from '../lib/forms'
 import { addTotals, formatAmount, formatSaltOfLimit } from '../lib/nutrition'
+import { categoriesOf } from '../lib/recipeList'
 import { MEALS, mealName } from '../meals'
 import { useTodayKey } from '../useTodayKey'
 
@@ -25,8 +28,9 @@ const MACROS = [
 
 type Open =
   | { sheet: 'backup' }
-  | { sheet: 'meal'; meal: Meal }
-  | { sheet: 'add'; item: Loggable; meal: Meal }
+  | { sheet: 'meal' | 'scan'; meal: Meal }
+  | { sheet: 'new-food'; draft: FoodDraft; scanned: Scanned; meal: Meal }
+  | { sheet: 'add'; kind: ItemKind; id: string; meal: Meal }
   | { sheet: 'item'; shown: MealItem; meal: Meal }
   | null
 
@@ -38,6 +42,8 @@ export function TodayPage() {
   const today = useDay(dayKey, todayKey)
   const [open, setOpen] = useState<Open>(null)
   const close = () => setOpen(null)
+  // Looked up here, so a food that was saved a moment ago appears as soon as it's there.
+  const adding = open?.sheet === 'add' ? today?.items.find((item) => item.kind === open.kind && item.id === open.id) : undefined
 
   return (
     <>
@@ -76,12 +82,12 @@ export function TodayPage() {
 
           <SportCard day={today} dayKey={dayKey} todayKey={todayKey} />
 
-          {open?.sheet === 'add' && (
+          {open?.sheet === 'add' && adding && (
             // Closing goes back to the meal, so you can add the next food.
             <AmountSheet
-              item={open.item} meal={open.meal} submitLabel={`Add to ${mealName(open.meal).toLocaleLowerCase()}`}
+              item={adding} meal={open.meal} submitLabel={`Add to ${mealName(open.meal).toLocaleLowerCase()}`}
               day={{ eaten: today.eaten, budget: today.budget, saltLimit: today.saltLimit }}
-              onSubmit={(amount, meal) => logItem(open.item, amount, meal, dayKey)}
+              onSubmit={(amount, meal) => logItem(adding, amount, meal, dayKey)}
               onClose={() => setOpen({ sheet: 'meal', meal: open.meal })}
             />
           )}
@@ -91,8 +97,24 @@ export function TodayPage() {
               entries={today.entries.filter((entry) => entry.meal === open.meal)}
               planned={today.planned.filter((item) => item.meal === open.meal)}
               quickAdd={today.quickAdd[open.meal]} items={today.items}
-              onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })}
+              onPick={({ kind, id }) => setOpen({ sheet: 'add', kind, id, meal: open.meal })}
+              onScan={() => setOpen({ sheet: 'scan', meal: open.meal })}
               onShow={(shown) => setOpen({ sheet: 'item', shown, meal: open.meal })} onClose={close}
+            />
+          )}
+          {open?.sheet === 'scan' && (
+            <ScanSheet
+              foods={today.foods} onClose={() => setOpen({ sheet: 'meal', meal: open.meal })}
+              onKnown={(id) => setOpen({ sheet: 'add', kind: 'food', id, meal: open.meal })}
+              onNew={(draft, scanned) => setOpen({ sheet: 'new-food', draft, scanned, meal: open.meal })}
+            />
+          )}
+          {open?.sheet === 'new-food' && (
+            <FoodEditor
+              startDraft={open.draft} scanned={open.scanned} foods={today.foods} categories={categoriesOf([...today.foods.values()])}
+              onSaved={(id) => setOpen({ sheet: 'add', kind: 'food', id, meal: open.meal })}
+              // Also called after saving; then the next step is already open and stays.
+              onClose={() => setOpen((now) => (now?.sheet === 'new-food' ? { sheet: 'meal', meal: now.meal } : now))}
             />
           )}
           {open?.sheet === 'item' && <ItemSheet shown={open.shown} onClose={() => setOpen({ sheet: 'meal', meal: open.meal })} />}

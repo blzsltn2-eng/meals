@@ -26,6 +26,8 @@ export interface Food {
   homemade: Homemade | null
   /** Always in the house (water, salt), so never on the shopping list. */
   atHome: boolean
+  /** The product's barcode, so scanning it again finds this food. */
+  barcode: string | null
   /** 'ai' means nobody has checked the values yet. */
   source: 'usda' | 'openfoodfacts' | 'own' | 'ai'
   createdAt: number
@@ -187,5 +189,12 @@ db.version(3).upgrade((change) =>
 db.version(4).upgrade((change) =>
   change.table<Food>('foods').toCollection().modify((food) => {
     food.atHome ??= isHousehold(food.name)
+  }),
+)
+
+// Version 5: foods can have a barcode.
+db.version(5).upgrade((change) =>
+  change.table<Food>('foods').toCollection().modify((food) => {
+    food.barcode ??= null
   }),
 )

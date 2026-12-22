@@ -4,7 +4,7 @@ import { dayStatus, sportCredit, weekBudget, type DayStatus } from '../lib/energ
 import { fromFood, fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
 import { addTotals, type Totals } from '../lib/nutrition'
 import { getBody } from './body'
-import { db, type Activity, type LogEntry, type Meal, type PlannedSport, type Workout } from './db'
+import { db, type Activity, type Food, type LogEntry, type Meal, type PlannedSport, type Workout } from './db'
 import { viewPlanned, type PlannedView } from './plan'
 import { starterId } from './starterFoods'
 
@@ -42,6 +42,7 @@ export interface DayData {
   quickAdd: Record<Meal, Loggable[]>
   /** Everything that can be logged, for the search. */
   items: Loggable[]
+  foods: Map<string, Food>
   activities: Activity[]
   sportPercent: number
 }
@@ -97,6 +98,7 @@ export async function getDay(day: string, today: string): Promise<DayData> {
     week,
     quickAdd: { breakfast: usual('breakfast'), lunch: usual('lunch'), dinner: usual('dinner'), snacks: usual('snacks') },
     items,
+    foods,
     activities,
     sportPercent: settings.sportPercent,
   }

@@ -4,12 +4,14 @@ import { RecipeEditor } from '../components/RecipeEditor'
 import { RecipeSheet } from '../components/RecipeSheet'
 import { Row } from '../components/Row'
 import { AiRecipeSheet } from '../components/AiRecipeSheet'
+import { ScanSheet, type Scanned } from '../components/ScanSheet'
+import { showToast } from '../components/Toast'
 import type { Food, Recipe } from '../db/db'
 import { useKitchen } from '../db/kitchen'
 import type { FoodDraft, RecipeDraft } from '../lib/forms'
 import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
 import { recipePortion } from '../lib/recipe'
-import { arrangeRecipes, type SortBy } from '../lib/recipeList'
+import { arrangeRecipes, categoriesOf, type SortBy } from '../lib/recipeList'
 import { useRoute } from '../useRoute'
 
 const SORTS: { id: SortBy; label: string }[] = [
@@ -29,8 +31,8 @@ interface ListRow {
 }
 
 type Open =
-  | { kind: 'recipe' | 'ai'; id?: string }
-  | { kind: 'food'; id?: string; draft?: FoodDraft }
+  | { kind: 'recipe' | 'ai' | 'scan'; id?: string }
+  | { kind: 'food'; id?: string; draft?: FoodDraft; scanned?: Scanned }
   | { kind: 'edit-recipe'; id?: string; draft?: RecipeDraft }
   | null
 
@@ -57,10 +59,6 @@ function foodRow(food: Food): ListRow {
     detail: `${food.source === 'ai' ? 'AI estimate · per' : food.homemade ? 'Homemade · per' : 'Per'} 100 g · ${formatSalt(salt)}`,
     kcal: formatAmount(kcal, 'kcal'),
   }
-}
-
-function categoriesOf(items: { category: string }[]): string[] {
-  return [...new Set(items.map((item) => item.category).filter(Boolean))].sort((a, b) => a.localeCompare(b))
 }
 
 export function RecipesPage() {
@@ -104,6 +102,7 @@ export function RecipesPage() {
         {onFoods ? '+ New food' : '+ New recipe'}
       </button>
       {!onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'ai' })}>Recipe from an AI</button>}
+      {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'scan' })}>Scan barcode</button>}
 
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
@@ -120,10 +119,16 @@ export function RecipesPage() {
         <p className="card muted">{rows.length === 0 ? `No ${what} yet.` : `No ${what} match “${search.trim()}”.`}</p>
       )}
 
-      {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change.</p>}
+      {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change. Scanned foods: <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>, Open Database License.</p>}
 
       {open?.kind === 'food' && (
-        <FoodEditor key={open.id} food={openFood} startDraft={open.draft} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
+        <FoodEditor key={open.id} food={openFood} startDraft={open.draft} scanned={open.scanned} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
+      )}
+      {open?.kind === 'scan' && (
+        <ScanSheet
+          foods={foods} onClose={close} onNew={(draft, scanned) => setOpen({ kind: 'food', draft, scanned })}
+          onKnown={(id) => { showToast('You already have this food.'); setOpen({ kind: 'food', id }) }}
+        />
       )}
       {open?.kind === 'ai' && (
         <AiRecipeSheet
