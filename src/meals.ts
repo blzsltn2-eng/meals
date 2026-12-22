@@ -6,3 +6,5 @@ export const MEALS: { id: Meal; label: string }[] = [
   { id: 'dinner', label: 'Dinner' },
   { id: 'snacks', label: 'Snacks' },
 ]
+
+export const mealName = (id: Meal) => MEALS.find((meal) => meal.id === id)!.label

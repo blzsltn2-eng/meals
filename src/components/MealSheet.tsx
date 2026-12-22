@@ -1,20 +1,32 @@
+import { useState } from 'react'
 import type { LogEntry } from '../db/db'
 import { removeEntry } from '../db/log'
 import { eatPlanned, type PlannedView } from '../db/plan'
-import { amountLabel } from '../lib/loggable'
+import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { formatAmount } from '../lib/nutrition'
+import { FoodResults } from './FoodResults'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
+
+/** "Yogurt, plain, whole milk" -> "Yogurt". The next step shows the full name. */
+const shortName = (name: string) => (name.length > 14 ? name.split(',')[0]! : name)
 
 interface Props {
   title: string
   entries: LogEntry[]
   planned: PlannedView[]
-  onAdd: () => void
+  /** The usual foods of this meal. */
+  quickAdd: Loggable[]
+  /** Everything the search looks through. */
+  items: Loggable[]
+  onPick: (item: Loggable) => void
   onClose: () => void
 }
 
-export function MealSheet({ title, entries, planned, onAdd, onClose }: Props) {
+/** One meal of a day: add to it, and see or remove what is in it. */
+export function MealSheet({ title, entries, planned, quickAdd, items, onPick, onClose }: Props) {
+  const [search, setSearch] = useState('')
+
   async function remove(entry: LogEntry) {
     try {
       await removeEntry(entry.id)
@@ -34,31 +46,53 @@ export function MealSheet({ title, entries, planned, onAdd, onClose }: Props) {
   }
 
   return (
-    <Sheet title={title} onClose={onClose}>
-      {planned.length > 0 && (
-        <ul className="entries">
-          {planned.map((meal) => (
-            <li key={meal.id} className="is-planned">
-              <span>{meal.loggable.name}<span className="muted">Planned · {amountLabel(meal.item.kind, meal.amount)} · {formatAmount(meal.totals.kcal, 'kcal')}</span></span>
-              <button className="btn soft accent" aria-label={`I ate ${meal.loggable.name}`} onClick={() => eat(meal)}>I ate this</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      {entries.length === 0 ? planned.length === 0 && <p className="muted">Nothing logged yet.</p> : (
-        <ul className="entries">
-          {entries.map((entry) => (
-            <li key={entry.id}>
-              <span>{entry.name}<span className="muted">{entry.amountLabel}</span></span>
-              <span>{formatAmount(entry.totals.kcal, 'kcal')}</span>
-              <button className="remove" aria-label={`Remove ${entry.name}`} onClick={() => remove(entry)}>×</button>
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="actions">
-        <button className="btn neutral" onClick={onClose}>Close</button>
-        <button className="btn primary" onClick={onAdd}>Add food</button>
+    <Sheet title={title} done onClose={onClose}>
+      <div className="meal-panel">
+        <input
+          className="search" type="search" placeholder="Search foods and recipes" aria-label="Search foods and recipes"
+          value={search} onChange={(event) => setSearch(event.target.value)}
+        />
+        {search.trim() ? <FoodResults items={items} search={search} onPick={onPick} /> : (
+          <>
+            {planned.length > 0 && (
+              <ul className="entries">
+                {planned.map((meal) => (
+                  <li key={meal.id} className="is-planned">
+                    <span>{meal.loggable.name}<span className="muted">Planned · {amountLabel(meal.item.kind, meal.amount)} · {formatAmount(meal.totals.kcal, 'kcal')}</span></span>
+                    <button className="btn soft accent" aria-label={`I ate ${meal.loggable.name}`} onClick={() => eat(meal)}>I ate this</button>
+                  </li>
+                ))}
+              </ul>
+            )}
+            {quickAdd.length > 0 && (
+              <section>
+                <h3 className="label">Quick add</h3>
+                <div className="pills">
+                  {quickAdd.map((item) => (
+                    <button key={`${item.kind}:${item.id}`} aria-label={`Add ${item.name}`} onClick={() => onPick(item)}>
+                      <span className="pill-name">{shortName(item.name)}</span>
+                      <span className="muted">{formatAmount(totalsFor(item, item.serving).kcal, 'kcal')}</span>
+                    </button>
+                  ))}
+                </div>
+              </section>
+            )}
+            <section>
+              <h3 className="label">Logged</h3>
+              {entries.length === 0 ? <p className="muted">Nothing logged yet.</p> : (
+                <ul className="entries">
+                  {entries.map((entry) => (
+                    <li key={entry.id}>
+                      <span>{entry.name}<span className="muted">{entry.amountLabel}</span></span>
+                      <span>{formatAmount(entry.totals.kcal, 'kcal')}</span>
+                      <button className="remove" aria-label={`Remove ${entry.name}`} onClick={() => remove(entry)}>×</button>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </section>
+          </>
+        )}
       </div>
     </Sheet>
   )

@@ -3,6 +3,8 @@ import { useEffect, useId, useRef } from 'react'
 interface Props {
   title: string
   detail?: string
+  /** Puts a Done button beside the title, for panels you use several times in a row. */
+  done?: boolean
   /** Asked to close. The parent decides; if it keeps the sheet, it stays open. */
   onClose: () => void
   children: React.ReactNode
@@ -12,7 +14,7 @@ interface Props {
  * A panel that slides up from the bottom. The browser's own <dialog> keeps focus
  * inside, closes on Escape or Android's Back, and blocks the page behind it.
  */
-export function Sheet({ title, detail, onClose, children }: Props) {
+export function Sheet({ title, detail, done, onClose, children }: Props) {
   const ref = useRef<HTMLDialogElement>(null)
   const titleId = useId()
 
@@ -44,7 +46,10 @@ export function Sheet({ title, detail, onClose, children }: Props) {
     >
       <div className="sheet-body">
         <header>
-          <h2 id={titleId}>{title}</h2>
+          <div className="split">
+            <h2 id={titleId}>{title}</h2>
+            {done && <button className="text-button" onClick={onClose}>Done</button>}
+          </div>
           {detail && <p className="muted">{detail}</p>}
         </header>
         {children}

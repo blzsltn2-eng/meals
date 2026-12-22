@@ -9,16 +9,11 @@ import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
 
-function mealForNow(): Meal {
-  const hour = new Date().getHours()
-  if (hour < 11) return 'breakfast'
-  if (hour < 16) return 'lunch'
-  return hour < 22 ? 'dinner' : 'snacks'
-}
-
 interface Props {
   item: Loggable
-  startMeal?: Meal
+  meal: Meal
+  /** Lets you move it to another meal. Off when you already came from one. */
+  canChangeMeal?: boolean
   startAmount?: number
   /** The day so far, to preview what's left. Leave out when planning. */
   day?: { eaten: Totals; budget: number; saltLimit: number }
@@ -27,11 +22,11 @@ interface Props {
   onClose: () => void
 }
 
-/** Choose how much of a food or recipe, and for which meal. Used for logging and for planning. */
-export function AmountSheet({ item, startMeal, startAmount, day, submitLabel, onSubmit, onClose }: Props) {
+/** Choose how much of a food or recipe. Used for logging and for planning. */
+export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount, day, submitLabel, onSubmit, onClose }: Props) {
   // Portions for a recipe, grams for a food. Kept as text because grams can be typed.
   const [text, setText] = useState(String(startAmount ?? item.serving))
-  const [meal, setMeal] = useState<Meal>(startMeal ?? mealForNow)
+  const [meal, setMeal] = useState(startMeal)
   const [saving, setSaving] = useState(false)
 
   const typed = parseDecimal(text)
@@ -71,13 +66,15 @@ export function AmountSheet({ item, startMeal, startAmount, day, submitLabel, on
         />
       )}
 
-      <div className="meal-choice" role="group" aria-label="Meal">
-        {MEALS.map(({ id, label }) => (
-          <button key={id} className="btn soft" aria-pressed={meal === id} onClick={() => setMeal(id)}>
-            {label}{meal === id && <span aria-hidden="true"> ✓</span>}
-          </button>
-        ))}
-      </div>
+      {canChangeMeal && (
+        <div className="meal-choice" role="group" aria-label="Meal">
+          {MEALS.map(({ id, label }) => (
+            <button key={id} className="btn soft" aria-pressed={meal === id} onClick={() => setMeal(id)}>
+              {label}{meal === id && <span aria-hidden="true"> ✓</span>}
+            </button>
+          ))}
+        </div>
+      )}
 
       <div className="muted">
         <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>

@@ -42,11 +42,16 @@ test('changing a food later leaves logged days alone', async () => {
   expect((await db.logEntries.toArray())[0]!.totals.kcal.known).toBe(400)
 })
 
-test('quick add: often used first, then cooked meals, then basics, without repeats', async () => {
+test('quick add: usual for this meal first, then recipes that suit it, then basics, without repeats', async () => {
   const base = await chili(0)
-  const make = (id: string, portionsLeft = 0): Loggable => ({ ...base, id, name: id, portionsLeft })
-  const items = [make('apple'), make('soup', 3), make('oats'), make('tea'), make('cake')]
-  const log = ['tea', 'oats', 'tea', 'deleted'].map((id) => ({ kind: 'recipe' as const, id }))
-  expect(pickQuickAdd(items, log, ['oats', 'apple']).map((item) => item.id)).toEqual(['tea', 'oats', 'soup', 'apple'])
-  expect(pickQuickAdd(items, log, [], 1)).toHaveLength(1)
+  const make = (id: string, suits: Loggable['suits'] = [], portionsLeft = 0): Loggable => ({ ...base, id, name: id, suits, portionsLeft })
+  const items = [make('apple'), make('salad', ['lunch']), make('soup', ['lunch'], 3), make('porridge', ['breakfast'], 2), make('oats'), make('tea'), make('cake')]
+  const log = [
+    ...['tea', 'oats', 'tea', 'deleted'].map((id) => ({ meal: 'lunch' as const, item: { kind: 'recipe' as const, id } })),
+    ...['cake', 'cake', 'cake'].map((id) => ({ meal: 'dinner' as const, item: { kind: 'recipe' as const, id } })),
+  ]
+  const pick = (meal: 'lunch' | 'dinner', count?: number) => pickQuickAdd(meal, items, log, ['oats', 'apple'], count).map((item) => item.id)
+  expect(pick('lunch')).toEqual(['tea', 'oats', 'soup', 'salad', 'apple'])
+  expect(pick('dinner')).toEqual(['cake', 'oats', 'apple'])
+  expect(pick('lunch', 1)).toHaveLength(1)
 })

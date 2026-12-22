@@ -14,7 +14,7 @@ import { formatKcal } from '../lib/format'
 import { amountLabel, type Loggable } from '../lib/loggable'
 import { addTotals, formatAmount, formatSalt } from '../lib/nutrition'
 import { expectedCredit, formatMinutes } from '../lib/sport'
-import { MEALS } from '../meals'
+import { MEALS, mealName } from '../meals'
 import { useTodayKey } from '../useTodayKey'
 
 type Open =
@@ -154,13 +154,14 @@ export function PlanPage() {
       )}
       {open?.sheet === 'find' && (
         <FindFoodSheet
-          title="Plan a meal" items={plan.items} onClose={close}
+          title={`Plan ${mealName(open.meal).toLocaleLowerCase()}`} items={plan.items} onClose={close}
           onPick={(item) => setOpen({ sheet: 'amount', item, meal: open.meal })}
         />
       )}
       {open?.sheet === 'amount' && (
         <AmountSheet
-          item={open.item} startMeal={open.meal} startAmount={open.planned?.amount} submitLabel="Add to plan" onClose={close}
+          item={open.item} meal={open.meal} canChangeMeal={!!open.planned} startAmount={open.planned?.amount}
+          submitLabel={open.planned ? 'Save' : `Plan for ${mealName(open.meal).toLocaleLowerCase()}`} onClose={close}
           onSubmit={(amount, meal) => planMeal({ date: selected, meal, amount, item: { kind: open.item.kind, id: open.item.id } }, open.planned?.id)}
         />
       )}

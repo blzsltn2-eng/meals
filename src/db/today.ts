@@ -4,14 +4,23 @@ import { dayStatus, sportCredit, weekBudget, type DayStatus } from '../lib/energ
 import { fromFood, fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
 import { addTotals, type Totals } from '../lib/nutrition'
 import { getBody } from './body'
-import { db, type Activity, type LogEntry, type PlannedSport, type Workout } from './db'
+import { db, type Activity, type LogEntry, type Meal, type PlannedSport, type Workout } from './db'
 import { viewPlanned, type PlannedView } from './plan'
 import { starterId } from './starterFoods'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
 
-/** Egg, oats, coffee, yogurt, banana, apple, bread, whole milk, olive oil. */
-const BASICS = [748967, 2346396, 171890, 2259793, 1105314, 1750341, 172688, 746782, 171413].map(starterId)
+/** Everyday foods that fill the quick-add buttons until you have logged enough of your own. */
+const BASICS: Record<Meal, string[]> = {
+  // Egg, oats, coffee, yogurt, banana, apple, bread, whole milk, blueberries
+  breakfast: [748967, 2346396, 171890, 2259793, 1105314, 1750341, 172688, 746782, 2346411].map(starterId),
+  // Bread, cooked chicken, cooked rice, tuna, egg, ham, tomato, cucumber, mozzarella
+  lunch: [172688, 331960, 168878, 334194, 748967, 332397, 1999634, 2346406, 329370].map(starterId),
+  // Cooked chicken, cooked rice, potato, pasta, salmon, broccoli, carrot, tomato, olive oil
+  dinner: [331960, 168878, 2346403, 169736, 2684441, 747447, 2258586, 1999634, 171413].map(starterId),
+  // Apple, banana, yogurt, almonds, dark chocolate, orange, coffee, strawberries, peanut butter
+  snacks: [1750341, 1105314, 2259793, 2346393, 170273, 746771, 171890, 2346409, 2262072].map(starterId),
+}
 
 export interface DayData {
   /** The daily target, before sport. */
@@ -29,7 +38,8 @@ export interface DayData {
   isThisWeek: boolean
   weekLeft: number
   week: { date: string; label: string; kcal: number; budget: number; status: DayStatus }[]
-  quickAdd: Loggable[]
+  /** The usual foods of each meal. */
+  quickAdd: Record<Meal, Loggable[]>
   /** Everything that can be logged, for the search. */
   items: Loggable[]
   activities: Activity[]
@@ -66,6 +76,8 @@ export async function getDay(day: string, today: string): Promise<DayData> {
   })
   const daysThatCount = week.filter((item) => item.status !== 'not-logged')
   const entries = recent.filter((entry) => entry.date === day)
+  const lately = recent.filter((entry) => entry.date >= recentFrom)
+  const usual = (meal: Meal) => pickQuickAdd(meal, items, lately, BASICS[meal])
 
   return {
     target: target.kcal,
@@ -83,7 +95,7 @@ export async function getDay(day: string, today: string): Promise<DayData> {
       daysThatCount.map((item) => creditOn(item.date)), daysThatCount.length,
     ).left,
     week,
-    quickAdd: pickQuickAdd(items, recent.filter((entry) => entry.date >= recentFrom).map((entry) => entry.item), BASICS),
+    quickAdd: { breakfast: usual('breakfast'), lunch: usual('lunch'), dinner: usual('dinner'), snacks: usual('snacks') },
     items,
     activities,
     sportPercent: settings.sportPercent,

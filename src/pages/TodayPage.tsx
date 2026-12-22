@@ -3,7 +3,6 @@ import { AmountSheet } from '../components/AmountSheet'
 import { BackupSheet } from '../components/BackupSheet'
 import { CalorieRing } from '../components/CalorieRing'
 import { DayNav } from '../components/DayNav'
-import { FindFoodSheet } from '../components/FindFoodSheet'
 import { MealSheet } from '../components/MealSheet'
 import { SportCard } from '../components/SportCard'
 import type { Meal } from '../db/db'
@@ -12,9 +11,9 @@ import { useDay, type DayData } from '../db/today'
 import { dayName, longDate } from '../lib/dates'
 import { macroTargets } from '../lib/energy'
 import { formatKcal } from '../lib/format'
-import { totalsFor, type Loggable } from '../lib/loggable'
+import type { Loggable } from '../lib/loggable'
 import { addTotals, formatAmount, formatSaltOfLimit } from '../lib/nutrition'
-import { MEALS } from '../meals'
+import { MEALS, mealName } from '../meals'
 import { useTodayKey } from '../useTodayKey'
 
 const MACROS = [
@@ -23,14 +22,10 @@ const MACROS = [
   { key: 'fat', label: 'Fat' },
 ] as const
 
-/** "Yogurt, plain, whole milk" -> "Yogurt". The sheet shows the full name. */
-const shortName = (name: string) => (name.length > 14 ? name.split(',')[0]! : name)
-
 type Open =
   | { sheet: 'backup' }
-  | { sheet: 'find'; meal?: Meal }
   | { sheet: 'meal'; meal: Meal }
-  | { sheet: 'add'; item: Loggable; meal?: Meal }
+  | { sheet: 'add'; item: Loggable; meal: Meal }
   | null
 
 export function TodayPage() {
@@ -55,70 +50,46 @@ export function TodayPage() {
         <>
           <Summary today={today} dayKey={dayKey} />
 
-          <section className="card">
-            <div className="split">
-              <h2>Quick add</h2>
-              <button className="text-button" onClick={() => setOpen({ sheet: 'find' })}>Search all</button>
-            </div>
-            {today.quickAdd.length === 0 ? (
-              <p className="muted">The foods you use most will appear here.</p>
-            ) : (
-              <div className="pills">
-                {today.quickAdd.map((item) => (
-                  <button key={`${item.kind}:${item.id}`} onClick={() => setOpen({ sheet: 'add', item })}>
-                    <span className="pill-name">{shortName(item.name)}</span>
-                    <span className="muted">{formatAmount(totalsFor(item, item.serving).kcal, 'kcal')}</span>
-                  </button>
-                ))}
-              </div>
-            )}
-          </section>
-
-          <section className="card">
-            <h2>{dayKey === todayKey ? 'Today’s meals' : 'Meals'}</h2>
-            <ul className="marked-list">
-              {MEALS.map(({ id, label }) => {
-                const entries = today.entries.filter((entry) => entry.meal === id)
-                const planned = today.planned.filter((item) => item.meal === id)
-                const names = entries.map((entry, index) => (index === 0 ? entry.name : entry.name.toLocaleLowerCase()))
-                return (
-                  <li key={id} style={{ '--c': `var(--${id})` } as React.CSSProperties}>
-                    <button onClick={() => setOpen({ sheet: 'meal', meal: id })}>
-                      <span>
-                        <span className="marked-title">{label}</span>
-                        <span className="muted">
-                          {names.join(', ') || (planned.length === 0 && 'Nothing logged yet')}
-                          {planned.length > 0 && `${names.length ? ' · ' : ''}Planned: ${planned.map((item) => item.loggable.name).join(', ')}`}
-                        </span>
-                      </span>
-                      <span className="row-value">
-                        {entries.length ? formatAmount(addTotals(entries.map((entry) => entry.totals)).kcal, 'kcal') : '–'}
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
+          {MEALS.map(({ id, label }) => {
+            const entries = today.entries.filter((entry) => entry.meal === id)
+            const planned = today.planned.filter((item) => item.meal === id)
+            const names = entries.map((entry, index) => (index === 0 ? entry.name : entry.name.toLocaleLowerCase()))
+            return (
+              <button
+                key={id} className="card meal-card" style={{ '--c': `var(--${id})` } as React.CSSProperties}
+                onClick={() => setOpen({ sheet: 'meal', meal: id })}
+              >
+                <span>
+                  <span className="marked-title">{label}</span>
+                  <span className="muted">
+                    {names.join(', ') || (planned.length === 0 && 'Nothing logged yet')}
+                    {planned.length > 0 && `${names.length ? ' · ' : ''}Planned: ${planned.map((item) => item.loggable.name).join(', ')}`}
+                  </span>
+                </span>
+                {entries.length > 0 && <span className="row-value">{formatAmount(addTotals(entries.map((entry) => entry.totals)).kcal, 'kcal')}</span>}
+                <span className="plus" aria-hidden="true">+</span>
+              </button>
+            )
+          })}
 
           <SportCard day={today} dayKey={dayKey} todayKey={todayKey} />
 
-          {open?.sheet === 'find' && (
-            <FindFoodSheet items={today.items} onClose={close} onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} />
-          )}
           {open?.sheet === 'add' && (
+            // Closing goes back to the meal, so you can add the next food.
             <AmountSheet
-              item={open.item} startMeal={open.meal} submitLabel="Add"
+              item={open.item} meal={open.meal} submitLabel={`Add to ${mealName(open.meal).toLocaleLowerCase()}`}
               day={{ eaten: today.eaten, budget: today.budget, saltLimit: today.saltLimit }}
-              onSubmit={(amount, meal) => logItem(open.item, amount, meal, dayKey)} onClose={close}
+              onSubmit={(amount, meal) => logItem(open.item, amount, meal, dayKey)}
+              onClose={() => setOpen({ sheet: 'meal', meal: open.meal })}
             />
           )}
           {open?.sheet === 'meal' && (
             <MealSheet
-              title={MEALS.find((meal) => meal.id === open.meal)!.label}
+              title={mealName(open.meal)}
               entries={today.entries.filter((entry) => entry.meal === open.meal)}
               planned={today.planned.filter((item) => item.meal === open.meal)}
-              onAdd={() => setOpen({ sheet: 'find', meal: open.meal })} onClose={close}
+              quickAdd={today.quickAdd[open.meal]} items={today.items}
+              onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} onClose={close}
             />
           )}
         </>
