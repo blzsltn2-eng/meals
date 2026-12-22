@@ -1,13 +1,10 @@
 import { useState } from 'react'
 import type { Meal } from '../db/db'
-import { logItem } from '../db/log'
-import type { TodayData } from '../db/today'
 import { formatKcal } from '../lib/format'
 import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { parseDecimal } from '../lib/numbers'
-import { addTotals, formatAmount, formatSalt, formatSaltOfLimit } from '../lib/nutrition'
+import { addTotals, formatAmount, formatSalt, formatSaltOfLimit, type Totals } from '../lib/nutrition'
 import { MEALS } from '../meals'
-import { SAMPLE_NOTE, SAMPLE_ON } from '../sample'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
@@ -21,15 +18,19 @@ function mealForNow(): Meal {
 
 interface Props {
   item: Loggable
-  today: TodayData
-  date: string
   startMeal?: Meal
+  startAmount?: number
+  /** The day so far, to preview what's left. Leave out when planning. */
+  day?: { eaten: Totals; budget: number; saltLimit: number }
+  submitLabel: string
+  onSubmit: (amount: number, meal: Meal) => Promise<void>
   onClose: () => void
 }
 
-export function QuickAddSheet({ item, today, date, startMeal, onClose }: Props) {
+/** Choose how much of a food or recipe, and for which meal. Used for logging and for planning. */
+export function AmountSheet({ item, startMeal, startAmount, day, submitLabel, onSubmit, onClose }: Props) {
   // Portions for a recipe, grams for a food. Kept as text because grams can be typed.
-  const [text, setText] = useState(String(item.serving))
+  const [text, setText] = useState(String(startAmount ?? item.serving))
   const [meal, setMeal] = useState<Meal>(startMeal ?? mealForNow)
   const [saving, setSaving] = useState(false)
 
@@ -39,15 +40,14 @@ export function QuickAddSheet({ item, today, date, startMeal, onClose }: Props) 
   const step = (by: number) => setText(String(Number((Math.max(0.5, Math.round(portions * 2) / 2 + by) * item.serving).toFixed(1))))
 
   const adding = totalsFor(item, amount ?? 0)
-  const after = addTotals([today.eaten, adding])
-  const left = today.target - after.kcal.known
+  const after = day && addTotals([day.eaten, adding])
+  const left = day && after ? day.budget - after.kcal.known : 0
 
   async function add() {
     if (amount === null || saving) return
-    if (SAMPLE_ON) return showToast(SAMPLE_NOTE)
     setSaving(true)
     try {
-      await logItem(item, amount, meal, date)
+      await onSubmit(amount, meal)
       onClose()
     } catch {
       setSaving(false)
@@ -81,15 +81,17 @@ export function QuickAddSheet({ item, today, date, startMeal, onClose }: Props) 
 
       <div className="muted">
         <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>
-        <p>
-          After adding: {formatKcal(Math.abs(left))} kcal {left < 0 ? 'over' : 'left'},{' '}
-          {formatSaltOfLimit(after.salt, today.saltLimit)}
-        </p>
+        {day && after && (
+          <p>
+            After adding: {formatKcal(Math.abs(left))} kcal {left < 0 ? 'over' : 'left'},{' '}
+            {formatSaltOfLimit(after.salt, day.saltLimit)}
+          </p>
+        )}
       </div>
 
       <div className="actions">
         <button className="btn neutral" onClick={onClose}>Cancel</button>
-        <button className="btn primary" disabled={amount === null || saving} onClick={add}>Add</button>
+        <button className="btn primary" disabled={amount === null || saving} onClick={add}>{submitLabel}</button>
       </div>
     </Sheet>
   )

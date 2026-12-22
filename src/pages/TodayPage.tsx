@@ -1,19 +1,19 @@
 import { useState } from 'react'
+import { AmountSheet } from '../components/AmountSheet'
 import { BackupSheet } from '../components/BackupSheet'
 import { CalorieRing } from '../components/CalorieRing'
+import { DayNav } from '../components/DayNav'
 import { FindFoodSheet } from '../components/FindFoodSheet'
 import { MealSheet } from '../components/MealSheet'
-import { QuickAddSheet } from '../components/QuickAddSheet'
-import { showToast } from '../components/Toast'
 import type { Meal } from '../db/db'
-import { useToday } from '../db/today'
-import { fromDayKey } from '../lib/dates'
+import { logItem } from '../db/log'
+import { useDay, type DayData } from '../db/today'
+import { dayName, longDate } from '../lib/dates'
 import { macroTargets } from '../lib/energy'
 import { formatKcal } from '../lib/format'
 import { totalsFor, type Loggable } from '../lib/loggable'
 import { addTotals, formatAmount, formatSaltOfLimit } from '../lib/nutrition'
 import { MEALS } from '../meals'
-import { SAMPLE_NOTE, SAMPLE_ON } from '../sample'
 import { useTodayKey } from '../useTodayKey'
 
 const MACROS = [
@@ -33,28 +33,26 @@ type Open =
   | null
 
 export function TodayPage() {
-  const dayKey = useTodayKey()
-  const today = useToday(dayKey)
+  const todayKey = useTodayKey()
+  // null means "follow today", so the page moves on by itself at midnight.
+  const [chosenDay, setChosenDay] = useState<string | null>(null)
+  const dayKey = chosenDay ?? todayKey
+  const today = useDay(dayKey, todayKey)
   const [open, setOpen] = useState<Open>(null)
   const close = () => setOpen(null)
 
-  const day = fromDayKey(dayKey)
-  const weekday = day.toLocaleDateString('en-GB', { weekday: 'long' })
-  const date = day.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
-
   return (
     <>
-      <header className="split">
-        <div>
-          <p className="muted">{weekday}, {date}</p>
-          <h1>Today</h1>
-        </div>
-        <button className="chip" onClick={() => (SAMPLE_ON ? showToast(SAMPLE_NOTE) : setOpen({ sheet: 'backup' }))}>Backup</button>
+      <header className="day-header">
+        <p className="muted">{longDate(dayKey, todayKey)}</p>
+        <button className="text-button" onClick={() => setOpen({ sheet: 'backup' })}>Backup</button>
+        <h1 aria-live="polite">{dayName(dayKey, todayKey)}</h1>
+        <DayNav day={dayKey} today={todayKey} onChange={(next) => setChosenDay(next === todayKey ? null : next)} />
       </header>
 
       {today && (
         <>
-          <Summary today={today} />
+          <Summary today={today} dayKey={dayKey} />
 
           <section className="card">
             <div className="split">
@@ -76,7 +74,7 @@ export function TodayPage() {
           </section>
 
           <section className="card">
-            <h2>Today’s meals</h2>
+            <h2>{dayKey === todayKey ? 'Today’s meals' : 'Meals'}</h2>
             <ul className="marked-list">
               {MEALS.map(({ id, label }) => {
                 const entries = today.entries.filter((entry) => entry.meal === id)
@@ -107,7 +105,11 @@ export function TodayPage() {
             <FindFoodSheet items={today.items} onClose={close} onPick={(item) => setOpen({ sheet: 'add', item, meal: open.meal })} />
           )}
           {open?.sheet === 'add' && (
-            <QuickAddSheet item={open.item} today={today} date={dayKey} startMeal={open.meal} onClose={close} />
+            <AmountSheet
+              item={open.item} startMeal={open.meal} submitLabel="Add"
+              day={{ eaten: today.eaten, budget: today.target, saltLimit: today.saltLimit }}
+              onSubmit={(amount, meal) => logItem(open.item, amount, meal, dayKey)} onClose={close}
+            />
           )}
           {open?.sheet === 'meal' && (
             <MealSheet
@@ -123,7 +125,7 @@ export function TodayPage() {
   )
 }
 
-function Summary({ today }: { today: NonNullable<ReturnType<typeof useToday>> }) {
+function Summary({ today, dayKey }: { today: DayData; dayKey: string }) {
   const { eaten, target } = today
   const goals = macroTargets(target)
   const tallest = Math.max(target, ...today.week.map((day) => day.kcal))
@@ -156,12 +158,12 @@ function Summary({ today }: { today: NonNullable<ReturnType<typeof useToday>> })
 
       <section className="card">
         <div className="split">
-          <h2>This week</h2>
+          <h2>{today.isThisWeek ? 'This week' : 'Week'}</h2>
           <p className="muted big">{formatKcal(Math.abs(today.weekLeft))} kcal {today.weekLeft < 0 ? 'over' : 'left'}</p>
         </div>
         <ol className="week">
           {today.week.map((day) => (
-            <li key={day.label} className={day.status}>
+            <li key={day.label} className={day.status} aria-current={day.date === dayKey ? 'date' : undefined}>
               <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
               {day.label}
               <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? ': nothing logged' : `: ${formatKcal(day.kcal)} kcal`}</span>

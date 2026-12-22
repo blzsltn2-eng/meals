@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { addDays, monthGrid, startOfWeek, toDayKey } from './dates'
+import { addDays, dayName, longDate, monthGrid, startOfWeek, toDayKey } from './dates'
 import { parseDecimal } from './numbers'
 
 test('uses the local day, even just before midnight', () => {
@@ -31,4 +31,11 @@ test('a month starts under the right weekday', () => {
   expect(december.slice(0, 2)).toEqual([null, '2026-12-01'])
   expect(december.at(-1)).toBe('2026-12-31')
   expect(monthGrid(2027, 1)).toHaveLength(28) // starts on a Monday, no blanks
+})
+
+test('names days near today', () => {
+  expect(dayName('2026-12-31', '2027-01-01')).toBe('Yesterday')
+  expect(dayName('2027-01-02', '2027-01-01')).toBe('Tomorrow')
+  expect(dayName('2026-12-28', '2027-01-01')).toBe('Monday')
+  expect(longDate('2026-12-28', '2027-01-01')).toBe('Monday, 28 Dec 2026')
 })

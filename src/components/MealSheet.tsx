@@ -1,7 +1,6 @@
 import type { LogEntry } from '../db/db'
 import { removeEntry } from '../db/log'
 import { formatAmount } from '../lib/nutrition'
-import { SAMPLE_NOTE, SAMPLE_ON } from '../sample'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
 
@@ -14,7 +13,6 @@ interface Props {
 
 export function MealSheet({ title, entries, onAdd, onClose }: Props) {
   async function remove(entry: LogEntry) {
-    if (SAMPLE_ON) return showToast(SAMPLE_NOTE)
     try {
       await removeEntry(entry.id)
       showToast(entry.fromPrep > 0 ? `Removed ${entry.name}. Its portions are back.` : `Removed ${entry.name}.`)

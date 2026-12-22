@@ -35,3 +35,18 @@ export function monthGrid(year: number, monthIndex: number): (string | null)[] {
     ...Array.from({ length: dayCount }, (_, i) => toDayKey(new Date(year, monthIndex, i + 1))),
   ]
 }
+
+/** "Today", "Yesterday", "Tomorrow", or the weekday for days further away. */
+export function dayName(day: string, today: string): string {
+  if (day === today) return 'Today'
+  if (day === addDays(today, -1)) return 'Yesterday'
+  if (day === addDays(today, 1)) return 'Tomorrow'
+  return fromDayKey(day).toLocaleDateString('en-GB', { weekday: 'long' })
+}
+
+/** "Tuesday, 22 Dec", with the year only when it isn't this year. */
+export function longDate(day: string, today: string): string {
+  const date = fromDayKey(day)
+  const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
+  return `${date.toLocaleDateString('en-GB', { weekday: 'long' })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })}`
+}

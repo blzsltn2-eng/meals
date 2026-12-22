@@ -90,15 +90,6 @@ strong { font-weight: 750; }
   -webkit-tap-highlight-color: transparent;
 }
 .tabbar a[aria-current] { color: var(--mint); font-weight: 750; }
-.sample-tag {
-  position: absolute;
-  top: calc(6px + env(safe-area-inset-top));
-  left: 0;
-  right: 0;
-  color: var(--over);
-  font-size: 0.75rem;
-  text-align: center;
-}
 
 /* ---- Cards, rows and buttons ---- */
 .card { display: grid; gap: 12px; padding: 14px 18px; border-radius: 22px; background: var(--card); }
@@ -241,7 +232,21 @@ legend { margin-bottom: 5px; padding: 0; }
 .entries .muted { display: block; font-weight: 450; }
 
 /* ---- Today ---- */
-.chip { min-height: 38px; padding: 0 16px; border: 0; border-radius: 19px; background: var(--card); color: var(--muted); font-size: 0.875rem; }
+.day-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
+.day-header p { flex: 1 0 60%; }
+.day-nav { display: flex; gap: 4px; }
+.day-nav button {
+  min-width: 44px;
+  height: 44px;
+  padding: 0;
+  border: 0;
+  border-radius: 22px;
+  background: var(--card);
+  font-size: 1.375rem;
+  line-height: 1;
+}
+.day-nav .day-nav-today { padding: 0 14px; font-size: 0.875rem; font-weight: 600; }
+.day-nav [aria-pressed='true'] { color: var(--mint); }
 .text-button { margin: -12px -8px; padding: 12px 8px; border: 0; background: none; color: var(--mint); font-size: 0.875rem; font-weight: 600; }
 .hero { background: var(--hero); padding-bottom: 12px; }
 .hero .muted { color: #b3c6bb; }
@@ -270,6 +275,7 @@ legend { margin-bottom: 5px; padding: 0; }
 
 .week { display: grid; grid-template-columns: repeat(7, 1fr); gap: 8px; margin-top: -4px; }
 .week li { display: grid; align-content: end; gap: 5px; min-height: 66px; font-size: 0.8125rem; text-align: center; }
+.week [aria-current] { color: var(--mint); font-weight: 750; }
 .week i { border-radius: 6px; background: var(--neutral); }
 .week .ok i { background: var(--mint); }
 .week .over { color: inherit; }

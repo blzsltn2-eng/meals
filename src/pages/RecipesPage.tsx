@@ -3,13 +3,11 @@ import { FoodEditor } from '../components/FoodEditor'
 import { RecipeEditor } from '../components/RecipeEditor'
 import { RecipeSheet } from '../components/RecipeSheet'
 import { Row } from '../components/Row'
-import { showToast } from '../components/Toast'
 import type { Food, Recipe } from '../db/db'
 import { useKitchen } from '../db/kitchen'
 import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
 import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes, type SortBy } from '../lib/recipeList'
-import { SAMPLE_NOTE, SAMPLE_ON, sampleRecipes, type RecipeRow } from '../sample'
 import { useRoute } from '../useRoute'
 
 const SORTS: { id: SortBy; label: string }[] = [
@@ -18,9 +16,19 @@ const SORTS: { id: SortBy; label: string }[] = [
   { id: 'category', label: 'Category' },
 ]
 
+/** One line in the list, with its values already formatted. */
+interface ListRow {
+  id: string
+  name: string
+  category: string
+  detail: string
+  kcal: string
+  createdAt: number
+}
+
 type Open = { kind: 'food' | 'recipe' | 'edit-recipe'; id?: string } | null
 
-function recipeRow(recipe: Recipe, foods: Map<string, Food>): RecipeRow {
+function recipeRow(recipe: Recipe, foods: Map<string, Food>): ListRow {
   const portion = recipePortion(recipe, foods)
   const left = recipe.portionsLeft > 0 ? ` · ${recipe.portionsLeft} left` : ''
   return {
@@ -33,7 +41,7 @@ function recipeRow(recipe: Recipe, foods: Map<string, Food>): RecipeRow {
   }
 }
 
-function foodRow(food: Food): RecipeRow {
+function foodRow(food: Food): ListRow {
   const { kcal, salt } = totalsForGrams(food.per100g, 100)
   return {
     id: food.id,
@@ -61,12 +69,9 @@ export function RecipesPage() {
   const { foods, recipes } = kitchen
   const foodList = [...foods.values()]
   const what = onFoods ? 'foods' : 'recipes'
-  const rows = SAMPLE_ON
-    ? (onFoods ? [] : sampleRecipes)
-    : onFoods ? foodList.map(foodRow) : recipes.map((recipe) => recipeRow(recipe, foods))
+  const rows = onFoods ? foodList.map(foodRow) : recipes.map((recipe) => recipeRow(recipe, foods))
   const groups = arrangeRecipes(rows, search, sortBy)
 
-  const openItem = (item: Open) => (SAMPLE_ON ? showToast(SAMPLE_NOTE) : setOpen(item))
   const close = () => setOpen(null)
   const openRecipe = open?.kind === 'food' ? undefined : recipes.find((recipe) => recipe.id === open?.id)
   const openFood = open?.kind === 'food' && open.id ? foods.get(open.id) : undefined
@@ -95,7 +100,7 @@ export function RecipesPage() {
           {items.map((row) => (
             <Row
               key={row.id} title={row.name} detail={row.detail} value={row.kcal}
-              onClick={() => openItem({ kind: onFoods ? 'food' : 'recipe', id: row.id })}
+              onClick={() => setOpen({ kind: onFoods ? 'food' : 'recipe', id: row.id })}
             />
           ))}
         </Fragment>
@@ -104,7 +109,7 @@ export function RecipesPage() {
         <p className="card muted">{rows.length === 0 ? `No ${what} yet.` : `No ${what} match “${search.trim()}”.`}</p>
       )}
 
-      <button className="btn soft accent" onClick={() => openItem({ kind: onFoods ? 'food' : 'edit-recipe' })}>
+      <button className="btn soft accent" onClick={() => setOpen({ kind: onFoods ? 'food' : 'edit-recipe' })}>
         {onFoods ? '+ New food' : '+ New recipe'}
       </button>
       {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change.</p>}
