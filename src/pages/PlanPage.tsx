@@ -1,28 +1,23 @@
 import { useState } from 'react'
-import { AmountSheet } from '../components/AmountSheet'
-import { FindFoodSheet } from '../components/FindFoodSheet'
-import { IngredientTable } from '../components/IngredientTable'
+import { Flame } from '../components/Flame'
+import { MealFlow } from '../components/MealFlow'
 import { NextWeekSheet } from '../components/NextWeekSheet'
-import { Sheet } from '../components/Sheet'
 import { ShoppingSheet } from '../components/ShoppingSheet'
 import { PlanSportSheet } from '../components/SportSheets'
-import { showToast } from '../components/Toast'
 import type { Meal, PlannedSport } from '../db/db'
-import { eatPlanned, planMeal, removePlannedMeal, usePlan, type PlannedView } from '../db/plan'
+import { usePlan } from '../db/plan'
 import { addDays, fromDayKey, longDate, monthGrid, startOfWeek, toDayKey } from '../lib/dates'
 import { sportCredit } from '../lib/energy'
 import { formatKcal } from '../lib/format'
-import { amountLabel, type Loggable } from '../lib/loggable'
+import { amountLabel } from '../lib/loggable'
 import { addTotals, formatAmount, formatSalt } from '../lib/nutrition'
 import { expectedCredit, formatMinutes } from '../lib/sport'
-import { MEALS, mealName } from '../meals'
+import { MEALS } from '../meals'
 import { useTodayKey } from '../useTodayKey'
 
 type Open =
   | { sheet: 'week' | 'shopping' }
-  | { sheet: 'find'; meal: Meal }
-  | { sheet: 'amount'; item: Loggable; meal: Meal; planned?: PlannedView }
-  | { sheet: 'planned'; planned: PlannedView }
+  | { sheet: 'meal'; meal: Meal }
   | { sheet: 'sport'; planned?: PlannedSport }
   | null
 
@@ -36,7 +31,7 @@ export function PlanPage() {
   const monthStart = toDayKey(month)
   const monthEnd = toDayKey(new Date(month.getFullYear(), month.getMonth() + 1, 0))
   // The chosen day can be outside the month on screen.
-  const plan = usePlan(selected < monthStart ? selected : monthStart, selected > monthEnd ? selected : monthEnd)
+  const plan = usePlan(selected < monthStart ? selected : monthStart, selected > monthEnd ? selected : monthEnd, today)
 
   const thisYear = month.getFullYear() === fromDayKey(today).getFullYear()
   const title = month.toLocaleDateString('en-GB', { month: 'long', year: thisYear ? undefined : 'numeric' })
@@ -69,16 +64,6 @@ export function PlanPage() {
   const thisMonday = startOfWeek(today)
   const weekName = monday === thisMonday ? 'this week' : monday === addDays(thisMonday, 7) ? 'next week' : `the week of ${fromDayKey(monday).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
 
-  async function run(task: () => Promise<unknown>, done: string) {
-    try {
-      await task()
-      showToast(done)
-      close()
-    } catch {
-      showToast("Couldn't save on this device. Try again.")
-    }
-  }
-
   return (
     <>
       {header}
@@ -91,14 +76,14 @@ export function PlanPage() {
           if (!key) return <span key={index} />
           const spoken = [
             fromDayKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
-            mealDays.has(key) && 'has meals', sportDays.has(key) && 'has sport',
+            mealDays.has(key) && 'has meals', sportDays.has(key) && 'has sport', plan.streakDays.has(key) && 'part of a streak',
           ].filter(Boolean).join(', ')
           return (
             <button
               key={index} aria-label={spoken} aria-pressed={key === selected}
               aria-current={key === today ? 'date' : undefined} onClick={() => setSelected(key)}
             >
-              <span className="day">{Number(key.slice(-2))}</span>
+              <span className="day">{plan.streakDays.has(key) ? <Flame>{Number(key.slice(-2))}</Flame> : Number(key.slice(-2))}</span>
               <span className="dots">
                 {mealDays.has(key) && <i style={{ background: 'var(--mint)' }} />}
                 {sportDays.has(key) && <i style={{ background: 'var(--sport)' }} />}
@@ -116,20 +101,25 @@ export function PlanPage() {
           )}
         </div>
         <ul className="marked-list compact">
-          {MEALS.map(({ id, label }) => (
-            <li key={id} style={{ '--c': `var(--${id})` } as React.CSSProperties}>
-              <div>
-                <p className="marked-title">{label}</p>
-                {entries.filter((entry) => entry.meal === id).map((entry) => <p key={entry.id} className="planned">✓ {entry.name}</p>)}
-                {planned.filter((item) => item.meal === id).map((item) => (
-                  <button key={item.id} className="planned" onClick={() => setOpen({ sheet: 'planned', planned: item })}>
-                    {item.loggable.name} <span className="muted">{amountLabel(item.item.kind, item.amount)}</span>
-                  </button>
-                ))}
-                <button className="planned add" aria-label={`Plan ${label.toLocaleLowerCase()}`} onClick={() => setOpen({ sheet: 'find', meal: id })}>+ Plan a meal</button>
-              </div>
-            </li>
-          ))}
+          {MEALS.map(({ id, label }) => {
+            const eaten = entries.filter((entry) => entry.meal === id)
+            const coming = planned.filter((item) => item.meal === id)
+            return (
+              <li key={id} style={{ '--c': `var(--${id})` } as React.CSSProperties}>
+                <button className="meal-row" onClick={() => setOpen({ sheet: 'meal', meal: id })}>
+                  <span>
+                    <span className="marked-title">{label}</span>
+                    {eaten.map((entry) => <span key={entry.id} className="planned">✓ {entry.name}</span>)}
+                    {coming.map((item) => (
+                      <span key={item.id} className="planned">{item.loggable.name} <span className="muted">{amountLabel(item.item.kind, item.amount)}</span></span>
+                    ))}
+                    {eaten.length + coming.length === 0 && <span className="planned add">Nothing yet</span>}
+                  </span>
+                  <span className="muted" aria-hidden="true">›</span>
+                </button>
+              </li>
+            )
+          })}
           <li className="with-icon" style={{ '--c': 'var(--sport)' } as React.CSSProperties}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 7v10M17 7v10M3.5 9.5v5M20.5 9.5v5M7 12h10" /></svg>
             <div>
@@ -153,32 +143,11 @@ export function PlanPage() {
       {open?.sheet === 'shopping' && (
         <ShoppingSheet plan={plan} monday={monday} title={`Shopping for ${weekName}`} today={today} onClose={close} />
       )}
-      {open?.sheet === 'find' && (
-        <FindFoodSheet
-          title={`Plan ${mealName(open.meal).toLocaleLowerCase()}`} items={plan.items} onClose={close}
-          onPick={(item) => setOpen({ sheet: 'amount', item, meal: open.meal })}
+      {open?.sheet === 'meal' && (
+        <MealFlow
+          key={selected} meal={open.meal} date={selected} today={today} adds={selected < today ? 'log' : 'plan'}
+          entries={entries} planned={planned} quickAdd={plan.quickAdd} items={plan.items} foods={plan.foods} onClose={close}
         />
-      )}
-      {open?.sheet === 'amount' && (
-        <AmountSheet
-          item={open.item} meal={open.meal} canChangeMeal={!!open.planned} startAmount={open.planned?.amount}
-          submitLabel={open.planned ? 'Save' : `Plan for ${mealName(open.meal).toLocaleLowerCase()}`} onClose={close}
-          onSubmit={(amount, meal) => planMeal({ date: selected, meal, amount, item: { kind: open.item.kind, id: open.item.id } }, open.planned?.id)}
-        />
-      )}
-      {open?.sheet === 'planned' && (
-        <Sheet title={open.planned.loggable.name} detail={`${amountLabel(open.planned.item.kind, open.planned.amount)} · ${formatAmount(open.planned.totals.kcal, 'kcal')} · ${formatSalt(open.planned.totals.salt)}`} onClose={close}>
-          <IngredientTable item={open.planned.loggable} portions={open.planned.amount} />
-          {selected <= today && (
-            <button className="btn primary" onClick={() => run(() => eatPlanned(open.planned), 'Logged.')}>I ate this</button>
-          )}
-          <button
-            className="btn soft accent"
-            onClick={() => setOpen({ sheet: 'amount', item: open.planned.loggable, meal: open.planned.meal, planned: open.planned })}
-          >Change amount or meal</button>
-          <button className="btn danger" onClick={() => run(() => removePlannedMeal(open.planned.id), 'Removed from the plan.')}>Remove from plan</button>
-          <button className="btn neutral" onClick={close}>Close</button>
-        </Sheet>
       )}
       {open?.sheet === 'sport' && (
         <PlanSportSheet activities={plan.activities} date={selected} planned={open.planned} onClose={close} />

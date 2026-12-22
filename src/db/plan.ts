@@ -2,9 +2,11 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { fromFood, fromRecipe, totalsFor, type Loggable } from '../lib/loggable'
 import type { Slot } from '../lib/planner'
 import type { Totals } from '../lib/nutrition'
+import { findStreaks } from '../lib/streak'
 import { getBody, type Body } from './body'
-import { db, type Activity, type Food, type LogEntry, type PlannedMeal, type PlannedSport, type Recipe, type Workout } from './db'
+import { db, type Activity, type Food, type LogEntry, type Meal, type PlannedMeal, type PlannedSport, type Recipe, type Workout } from './db'
 import { logItem } from './log'
+import { usualFoods, usualSince } from './usual'
 
 /** A planned meal together with what it is, so it can be shown and logged. */
 export interface PlannedView extends PlannedMeal {
@@ -31,24 +33,31 @@ export interface PlanData {
   entries: LogEntry[]
   workouts: Workout[]
   shopping: Map<string, number>
+  quickAdd: Record<Meal, Loggable[]>
+  /** Days that were part of a streak. */
+  streakDays: Set<string>
 }
 
-export function usePlan(from: string, to: string): PlanData | undefined {
+export function usePlan(from: string, to: string, today: string): PlanData | undefined {
   return useLiveQuery(async () => {
-    const [body, foodList, recipes, planned, sport, activities, entries, workouts, checks] = await Promise.all([
+    const [body, foodList, recipes, planned, sport, activities, entries, workouts, checks, recent, loggedDays] = await Promise.all([
       getBody(), db.foods.toArray(), db.recipes.toArray(), db.plannedMeals.toArray(), db.plannedSport.toArray(),
       db.activities.toArray(),
       db.logEntries.where('date').between(from, to, true, true).sortBy('createdAt'),
       db.workouts.where('date').between(from, to, true, true).toArray(),
       db.shopping.toArray(),
+      db.logEntries.where('date').between(usualSince(today), today, true, true).toArray(),
+      db.logEntries.orderBy('date').uniqueKeys(),
     ])
     const foods = new Map(foodList.map((food) => [food.id, food]))
     const items = [...recipes.map((recipe) => fromRecipe(recipe, foods)), ...foodList.map(fromFood)]
     return {
       body, foods, recipes, items, planned: viewPlanned(planned, items), sport, activities, entries, workouts,
       shopping: new Map(checks.map((check) => [check.id, check.grams])),
+      quickAdd: usualFoods(items, recent),
+      streakDays: findStreaks(loggedDays.map(String), today).days,
     }
-  }, [from, to])
+  }, [from, to, today])
 }
 
 export async function planMeal(values: Omit<PlannedMeal, 'id'>, id?: string): Promise<void> {
@@ -79,8 +88,8 @@ export async function acceptWeek(dates: string[], week: Slot[][]): Promise<void>
   )
 }
 
-export async function clearPlannedMeals(from: string, to: string): Promise<void> {
-  await db.plannedMeals.where('date').between(from, to, true, true).delete()
+export async function clearPlannedMeals(from: string, to: string, meals: Meal[]): Promise<void> {
+  await db.plannedMeals.where('date').between(from, to, true, true).filter(({ meal }) => meals.includes(meal)).delete()
 }
 
 export async function checkShopping(id: string, grams: number | null): Promise<void> {

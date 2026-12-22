@@ -53,6 +53,16 @@ describe('weekly planner', () => {
     expect(mains(swapped[4]!)).not.toEqual(mains(first[4]!))
   })
 
+  test.each([1, 2, 3])('plans only the chosen meals and leaves room for the others (seed %i)', (seed) => {
+    const week = planWeek({ ...input, meals: ['lunch', 'dinner'], seed })
+    expect(new Set(week.flat().map((slot) => slot.meal))).toEqual(new Set(['lunch', 'dinner']))
+    week.forEach((slots, index) => {
+      const kcal = slots.reduce((total, slot) => total + byId.get(slot.recipeId)!.kcal * slot.amount, 0)
+      expect(Math.abs(kcal / (days[index]!.target * 0.65) - 1)).toBeLessThan(0.15)
+    })
+    expect(planWeek({ ...input, meals: [], seed })).toEqual(days.map(() => []))
+  })
+
   test('leaves meals planned by hand alone and copes with no recipes', () => {
     const withLunch = days.map((day, index) =>
       index === 0 ? { ...day, kept: [{ meal: 'lunch' as const, recipeId: null, amount: 1, kcal: 1000, salt: 1 }] } : day)

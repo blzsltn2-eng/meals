@@ -1,26 +1,15 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, startOfWeek } from '../lib/dates'
 import { dayStatus, sportCredit, weekBudget, type DayStatus } from '../lib/energy'
-import { fromFood, fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
+import { fromFood, fromRecipe, type Loggable } from '../lib/loggable'
 import { addTotals, type Totals } from '../lib/nutrition'
+import { findStreaks, type Streak } from '../lib/streak'
 import { getBody } from './body'
 import { db, type Activity, type Food, type LogEntry, type Meal, type PlannedSport, type Workout } from './db'
 import { viewPlanned, type PlannedView } from './plan'
-import { starterId } from './starterFoods'
+import { usualFoods, usualSince } from './usual'
 
 const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
-
-/** Everyday foods that fill the quick-add buttons until you have logged enough of your own. */
-const BASICS: Record<Meal, string[]> = {
-  // Egg, oats, coffee, yogurt, banana, apple, bread, whole milk, blueberries
-  breakfast: [748967, 2346396, 171890, 2259793, 1105314, 1750341, 172688, 746782, 2346411].map(starterId),
-  // Bread, cooked chicken, cooked rice, tuna, egg, ham, tomato, cucumber, mozzarella
-  lunch: [172688, 331960, 168878, 334194, 748967, 332397, 1999634, 2346406, 329370].map(starterId),
-  // Cooked chicken, cooked rice, potato, pasta, salmon, broccoli, carrot, tomato, olive oil
-  dinner: [331960, 168878, 2346403, 169736, 2684441, 747447, 2258586, 1999634, 171413].map(starterId),
-  // Apple, banana, yogurt, almonds, dark chocolate, orange, coffee, strawberries, peanut butter
-  snacks: [1750341, 1105314, 2259793, 2346393, 170273, 746771, 171890, 2346409, 2262072].map(starterId),
-}
 
 export interface DayData {
   /** The daily target, before sport. */
@@ -36,6 +25,7 @@ export interface DayData {
   /** The next planned sport after this day, up to a week ahead. */
   nextSport: PlannedSport | undefined
   isThisWeek: boolean
+  streak: Streak
   weekLeft: number
   week: { date: string; label: string; kcal: number; budget: number; status: DayStatus }[]
   /** The usual foods of each meal. */
@@ -51,8 +41,8 @@ export interface DayData {
 export async function getDay(day: string, today: string): Promise<DayData> {
   const monday = startOfWeek(day)
   const sunday = addDays(monday, 6)
-  const recentFrom = addDays(today, -60)
-  const [{ settings, target }, foodList, recipes, activities, recent, workouts, planned, sport] = await Promise.all([
+  const recentFrom = usualSince(today)
+  const [{ settings, target }, foodList, recipes, activities, recent, workouts, planned, sport, loggedDays] = await Promise.all([
     getBody(),
     db.foods.toArray(),
     db.recipes.toArray(),
@@ -61,6 +51,7 @@ export async function getDay(day: string, today: string): Promise<DayData> {
     db.workouts.where('date').between(monday, sunday, true, true).sortBy('createdAt'),
     db.plannedMeals.where('date').equals(day).toArray(),
     db.plannedSport.where('date').between(day, addDays(day, 7), true, true).sortBy('date'),
+    db.logEntries.orderBy('date').uniqueKeys(),
   ])
   const foods = new Map(foodList.map((food) => [food.id, food]))
   const items = [...recipes.map((recipe) => fromRecipe(recipe, foods)), ...foodList.map(fromFood)]
@@ -77,8 +68,6 @@ export async function getDay(day: string, today: string): Promise<DayData> {
   })
   const daysThatCount = week.filter((item) => item.status !== 'not-logged')
   const entries = recent.filter((entry) => entry.date === day)
-  const lately = recent.filter((entry) => entry.date >= recentFrom)
-  const usual = (meal: Meal) => pickQuickAdd(meal, items, lately, BASICS[meal])
 
   return {
     target: target.kcal,
@@ -90,13 +79,14 @@ export async function getDay(day: string, today: string): Promise<DayData> {
     workouts: workouts.filter((workout) => workout.date === day),
     plannedSport: sport.filter((item) => item.date === day),
     nextSport: sport.find((item) => item.date > day),
+    streak: findStreaks(loggedDays.map(String), today),
     isThisWeek: startOfWeek(today) === monday,
     weekLeft: weekBudget(
       target.kcal, daysThatCount.reduce((total, item) => total + item.kcal, 0),
       daysThatCount.map((item) => creditOn(item.date)), daysThatCount.length,
     ).left,
     week,
-    quickAdd: { breakfast: usual('breakfast'), lunch: usual('lunch'), dinner: usual('dinner'), snacks: usual('snacks') },
+    quickAdd: usualFoods(items, recent.filter((entry) => entry.date >= recentFrom)),
     items,
     foods,
     activities,

@@ -16,7 +16,7 @@ export interface MealItem {
 }
 
 /** How much of something is in a meal, and what is in it. */
-export function ItemSheet({ shown: { name, kind, amount, totals, item }, onClose }: { shown: MealItem; onClose: () => void }) {
+export function ItemSheet({ shown: { name, kind, amount, totals, item }, onClose, children }: { shown: MealItem; children?: React.ReactNode; onClose: () => void }) {
   const hasTable = item !== undefined && item.ingredients.length > 0
   // Logged totals never change, but the recipe may have been edited since.
   const changed = hasTable && !sameTotals(totals, totalsFor(item, amount))
@@ -27,6 +27,7 @@ export function ItemSheet({ shown: { name, kind, amount, totals, item }, onClose
       {changed && <p className="small over">This recipe or its foods changed after you logged it. The table shows it as it is now; the values below are what was logged.</p>}
       {kind === 'recipe' && !hasTable && <p className="muted">This recipe was deleted, so its ingredients can’t be shown.</p>}
       {(!hasTable || changed) && <NutrientList totals={totals} />}
+      {children}
       <button className="btn neutral" onClick={onClose}>Back</button>
     </Sheet>
   )

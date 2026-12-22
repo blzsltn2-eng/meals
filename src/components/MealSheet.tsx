@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { LogEntry } from '../db/db'
 import { removeEntry } from '../db/log'
-import { eatPlanned, type PlannedView } from '../db/plan'
+import { eatPlanned, removePlannedMeal, type PlannedView } from '../db/plan'
 import { amountFromLabel, amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { addTotals, formatAmount, shortAmount } from '../lib/nutrition'
 import { FoodResults } from './FoodResults'
@@ -22,6 +22,11 @@ const SUMMARY = [
 
 interface Props {
   title: string
+  detail?: string
+  /** Opened to plan: planned food counts in the summary, and is what you came to see. */
+  planning: boolean
+  /** False for days ahead. */
+  canEat: boolean
   entries: LogEntry[]
   planned: PlannedView[]
   /** The usual foods of this meal. */
@@ -31,17 +36,17 @@ interface Props {
   onPick: (item: Loggable) => void
   onScan: () => void
   /** Tapped something that is already in the meal. */
-  onShow: (shown: MealItem) => void
+  onShow: (shown: MealItem, planned?: PlannedView) => void
   onClose: () => void
 }
 
 /** One meal of a day: add to it, and see or remove what is in it. */
-export function MealSheet({ title, entries, planned, quickAdd, items, onPick, onScan, onShow, onClose }: Props) {
+export function MealSheet({ title, detail, planning, canEat, entries, planned, quickAdd, items, onPick, onScan, onShow, onClose }: Props) {
   const [search, setSearch] = useState('')
   const showEntry = ({ name, item: { kind, id }, amountLabel: label, totals }: LogEntry) =>
     onShow({ name, kind, amount: amountFromLabel(label), totals, item: items.find((item) => item.kind === kind && item.id === id) })
 
-  const eaten = addTotals(entries.map((entry) => entry.totals))
+  const eaten = addTotals([...entries, ...(planning ? planned : [])].map(({ totals }) => totals))
 
   async function remove(entry: LogEntry) {
     try {
@@ -61,10 +66,19 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
     }
   }
 
+  async function unplan(meal: PlannedView) {
+    try {
+      await removePlannedMeal(meal.id)
+      showToast(`Removed ${meal.loggable.name} from the plan.`)
+    } catch {
+      showToast("Couldn't remove it. Try again.")
+    }
+  }
+
   return (
-    <Sheet title={title} done onClose={onClose}>
+    <Sheet title={title} detail={detail} done onClose={onClose}>
       <div className="meal-panel">
-        <dl className="meal-summary" aria-label="Logged in this meal">
+        <dl className="meal-summary" aria-label={planning ? 'Planned and logged in this meal' : 'Logged in this meal'}>
           {SUMMARY.map(({ key, label, unit }) => (
             <div key={key} style={{ '--c': `var(--${key}, var(--muted))` } as React.CSSProperties}>
               <dt>{label}</dt>
@@ -83,18 +97,21 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
         </div>
         {search.trim() ? <FoodResults items={items} search={search} onPick={onPick} /> : (
           <>
+            {planning && planned.length === 0 && <p className="muted">Nothing planned yet.</p>}
             {planned.length > 0 && (
               <ul className="entries">
                 {planned.map((meal) => (
                   <li key={meal.id} className="is-planned">
                     <button
                       className="entry-name"
-                      onClick={() => onShow({ name: meal.loggable.name, kind: meal.item.kind, amount: meal.amount, totals: meal.totals, item: meal.loggable })}
+                      onClick={() => onShow({ name: meal.loggable.name, kind: meal.item.kind, amount: meal.amount, totals: meal.totals, item: meal.loggable }, meal)}
                     >
                       {meal.loggable.name} ›
                       <span className="muted">Planned · {amountLabel(meal.item.kind, meal.amount)} · {formatAmount(meal.totals.kcal, 'kcal')}</span>
                     </button>
-                    <button className="btn soft accent" aria-label={`I ate ${meal.loggable.name}`} onClick={() => eat(meal)}>I ate this</button>
+                    {canEat
+                      ? <button className="btn soft accent" aria-label={`I ate ${meal.loggable.name}`} onClick={() => eat(meal)}>I ate this</button>
+                      : <button className="remove" aria-label={`Remove ${meal.loggable.name} from the plan`} onClick={() => unplan(meal)}>×</button>}
                   </li>
                 ))}
               </ul>
@@ -112,20 +129,22 @@ export function MealSheet({ title, entries, planned, quickAdd, items, onPick, on
                 </div>
               </section>
             )}
-            <section>
-              <h3 className="label">Logged</h3>
-              {entries.length === 0 ? <p className="muted">Nothing logged yet.</p> : (
-                <ul className="entries">
-                  {entries.map((entry) => (
-                    <li key={entry.id}>
-                      <button className="entry-name" onClick={() => showEntry(entry)}>{entry.name} ›<span className="muted">{entry.amountLabel}</span></button>
-                      <span>{formatAmount(entry.totals.kcal, 'kcal')}</span>
-                      <button className="remove" aria-label={`Remove ${entry.name}`} onClick={() => remove(entry)}>×</button>
-                    </li>
-                  ))}
-                </ul>
-              )}
-            </section>
+            {(!planning || entries.length > 0) && (
+              <section>
+                <h3 className="label">Logged</h3>
+                {entries.length === 0 ? <p className="muted">Nothing logged yet.</p> : (
+                  <ul className="entries">
+                    {entries.map((entry) => (
+                      <li key={entry.id}>
+                        <button className="entry-name" onClick={() => showEntry(entry)}>{entry.name} ›<span className="muted">{entry.amountLabel}</span></button>
+                        <span>{formatAmount(entry.totals.kcal, 'kcal')}</span>
+                        <button className="remove" aria-label={`Remove ${entry.name}`} onClick={() => remove(entry)}>×</button>
+                      </li>
+                    ))}
+                  </ul>
+                )}
+              </section>
+            )}
           </>
         )}
       </div>

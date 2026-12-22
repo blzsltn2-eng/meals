@@ -32,10 +32,21 @@ export interface PlanDay {
   kept: { meal: Meal; recipeId: string | null; amount: number; kcal: number; salt: number }[]
 }
 
+const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks']
+
+/** Roughly how much of a day each meal is, to leave room for meals you don't plan. */
+const SHARES: Record<Meal, number> = { breakfast: 0.25, lunch: 0.35, dinner: 0.3, snacks: 0.1 }
+
+/** The part of the day's calories and salt that the plan may use. Meals that are left out and not planned by hand keep their share. */
+export const shareOfDay = (day: PlanDay, meals: Meal[]): number =>
+  MEALS.reduce((rest, meal) => (meals.includes(meal) || day.kept.some((kept) => kept.meal === meal) ? rest : rest - SHARES[meal]), 1)
+
 interface Input {
   candidates: Candidate[]
   days: PlanDay[]
   saltLimit: number
+  /** Meals to plan; all of them if left out. */
+  meals?: Meal[]
   /** The same seed gives the same week, which makes this testable. */
   seed: number
   /** Days that must stay exactly like this (locked). */
@@ -44,7 +55,6 @@ interface Input {
   avoid?: { day: number; slots: Slot[] }
 }
 
-const MEALS: Meal[] = ['breakfast', 'lunch', 'dinner', 'snacks']
 const STEPS = 5000
 const ROUNDS = 3
 
@@ -58,7 +68,7 @@ function randomFrom(seed: number) {
   }
 }
 
-export function planWeek({ candidates, days, saltLimit, seed, fixed = [], avoid }: Input): Slot[][] {
+export function planWeek({ candidates, days, saltLimit, meals = MEALS, seed, fixed = [], avoid }: Input): Slot[][] {
   const random = randomFrom(seed)
   const pick = <T,>(list: T[]) => list[Math.floor(random() * list.length)]!
   const byId = new Map(candidates.map((candidate) => [candidate.id, candidate]))
@@ -66,9 +76,11 @@ export function planWeek({ candidates, days, saltLimit, seed, fixed = [], avoid 
     MEALS.map((meal) => [meal, candidates.filter((candidate) => candidate.suits.includes(meal))]),
   ) as Record<Meal, Candidate[]>
 
+  const shares = days.map((day) => shareOfDay(day, meals))
+
   // The places we may fill: not on locked days, and not where something is planned already.
   const open = days.flatMap((day, index) =>
-    fixed[index] ? [] : MEALS
+    fixed[index] ? [] : meals
       .filter((meal) => forMeal[meal].length > 0 && !day.kept.some((kept) => kept.meal === meal))
       .map((meal) => ({ day: index, meal })))
 
@@ -113,9 +125,11 @@ export function planWeek({ candidates, days, saltLimit, seed, fixed = [], avoid 
         total += Math.abs(slot.amount - 1) * 0.5 // whole portions are easier
         use(slot.recipeId, slot.amount, index)
       }
-      const off = (kcal - day.target) / day.target
+      const share = shares[index]!
+      const target = day.target * share
+      const off = target > 0 ? (kcal - target) / target : 0
       total += 200 * off * off + Math.max(0, off - 0.05) * 60 // being over is worse than under
-      if (salt > saltLimit) total += 30 + 40 * (salt / saltLimit - 1)
+      if (salt > saltLimit * share) total += 30 + 40 * (salt / (saltLimit * share) - 1)
     })
 
     for (const candidate of candidates) {
