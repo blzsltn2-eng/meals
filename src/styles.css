@@ -238,8 +238,9 @@ legend { margin-bottom: 5px; padding: 0; }
 .text-field .btn[aria-invalid] { outline: 1px solid var(--error); }
 
 /* ---- Today ---- */
-.day-header { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 0 8px; }
-.day-header p { flex: 1 0 60%; }
+.day-header { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 0 8px; }
+.day-header .text-button { justify-self: end; }
+.day-header h1 { font-size: min(1.875rem, 7vw); } /* "Wednesday" must fit beside the arrows */
 .day-nav { display: flex; gap: 4px; }
 .day-nav button {
   min-width: 44px;
