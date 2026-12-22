@@ -2,8 +2,7 @@ import { useState } from 'react'
 import type { Food } from '../db/db'
 import { deleteFood, saveFood } from '../db/kitchen'
 import { checkFood, checkHomemade, type FoodDraft, type HomemadeDraft } from '../lib/forms'
-import { contains, homemadePer100g } from '../lib/homemade'
-import { NUTRIENT_KEYS } from '../lib/nutrition'
+import { contains, homemadePer100g, nutrientsAsText } from '../lib/homemade'
 import { ChoiceField } from './ChoiceField'
 import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
@@ -16,6 +15,8 @@ interface Props {
   /** Leave out to make a new food. */
   food?: Food
   startName?: string
+  /** A new food that is already filled in, for example by an AI. */
+  startDraft?: FoodDraft
   foods: Map<string, Food>
   categories: string[]
   onClose: () => void
@@ -24,7 +25,7 @@ interface Props {
 
 const text = (value: number | null | undefined) => (value === null || value === undefined ? '' : String(value))
 
-export function FoodEditor({ food, startName = '', foods, categories, onClose, onSaved }: Props) {
+export function FoodEditor({ food, startName = '', startDraft, foods, categories, onClose, onSaved }: Props) {
   const [start] = useState<FoodDraft>(() => ({
     name: food?.name ?? startName,
     category: food?.category ?? '',
@@ -38,7 +39,7 @@ export function FoodEditor({ food, startName = '', foods, categories, onClose, o
       ? { grams: text(food.homemade.grams), ingredients: food.homemade.ingredients.map((item) => ({ ...item, grams: text(item.grams) })) }
       : null,
   }))
-  const [draft, setDraft] = useState(start)
+  const [draft, setDraft] = useState(startDraft ?? start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   /** Remembered, so switching to "I buy it" and back loses nothing. */
@@ -68,11 +69,7 @@ export function FoodEditor({ food, startName = '', foods, categories, onClose, o
       setErrors(result.errors)
       return
     }
-    const totals = homemadePer100g(result.value, foods)
-    // An incomplete sum would look too low, so those values stay unknown.
-    const values = Object.fromEntries(
-      NUTRIENT_KEYS.map((key) => [key, totals[key].complete ? String(Number(totals[key].known.toFixed(key === 'salt' ? 2 : 1))) : '']),
-    )
+    const values = nutrientsAsText(homemadePer100g(result.value, foods))
     setErrors({})
     setDraft((old) => ({ ...old, ...values }))
   }

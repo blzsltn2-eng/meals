@@ -3,8 +3,10 @@ import { FoodEditor } from '../components/FoodEditor'
 import { RecipeEditor } from '../components/RecipeEditor'
 import { RecipeSheet } from '../components/RecipeSheet'
 import { Row } from '../components/Row'
+import { AiRecipeSheet } from '../components/AiRecipeSheet'
 import type { Food, Recipe } from '../db/db'
 import { useKitchen } from '../db/kitchen'
+import type { FoodDraft, RecipeDraft } from '../lib/forms'
 import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
 import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes, type SortBy } from '../lib/recipeList'
@@ -26,7 +28,11 @@ interface ListRow {
   createdAt: number
 }
 
-type Open = { kind: 'food' | 'recipe' | 'edit-recipe'; id?: string } | null
+type Open =
+  | { kind: 'recipe' | 'ai'; id?: string }
+  | { kind: 'food'; id?: string; draft?: FoodDraft }
+  | { kind: 'edit-recipe'; id?: string; draft?: RecipeDraft }
+  | null
 
 function recipeRow(recipe: Recipe, foods: Map<string, Food>): ListRow {
   const portion = recipePortion(recipe, foods)
@@ -97,6 +103,7 @@ export function RecipesPage() {
       <button className="btn soft accent" onClick={() => setOpen({ kind: onFoods ? 'food' : 'edit-recipe' })}>
         {onFoods ? '+ New food' : '+ New recipe'}
       </button>
+      {!onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'ai' })}>Recipe from an AI</button>}
 
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
@@ -116,14 +123,20 @@ export function RecipesPage() {
       {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change.</p>}
 
       {open?.kind === 'food' && (
-        <FoodEditor key={open.id} food={openFood} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
+        <FoodEditor key={open.id} food={openFood} startDraft={open.draft} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
+      )}
+      {open?.kind === 'ai' && (
+        <AiRecipeSheet
+          foods={foods} foodCategories={categoriesOf(foodList)} onClose={close}
+          onRecipe={(draft) => setOpen({ kind: 'edit-recipe', draft })} onHomemade={(draft) => setOpen({ kind: 'food', draft })}
+        />
       )}
       {open?.kind === 'recipe' && openRecipe && (
         <RecipeSheet recipe={openRecipe} foods={foods} onClose={close} onEdit={() => setOpen({ kind: 'edit-recipe', id: openRecipe.id })} />
       )}
       {open?.kind === 'edit-recipe' && (
         <RecipeEditor
-          recipe={openRecipe} foods={foods}
+          recipe={openRecipe} startDraft={open.draft} foods={foods}
           recipeCategories={categoriesOf(recipes)} foodCategories={categoriesOf(foodList)}
           onClose={() => setOpen(openRecipe ? { kind: 'recipe', id: openRecipe.id } : null)}
           onDeleted={close}

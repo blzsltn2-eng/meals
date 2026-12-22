@@ -16,6 +16,11 @@ A private, offline-first app for phones. All data stays in the browser on your d
 
 `design/` holds the mockups the screens are based on.
 
+## Recipes from an AI
+
+Recipes → "Recipe from an AI" copies instructions for any AI chat and reads its reply.
+The text format, for both recipes and homemade foods, is in `src/lib/recipeText.ts`.
+
 ## Putting it online
 
 GitHub Pages hosts the app for free from a public repository. Only the code goes online;

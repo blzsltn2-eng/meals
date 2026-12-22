@@ -1,5 +1,5 @@
 import type { Food, Homemade } from '../db/db'
-import { addTotals, scaleTotals, totalsForGrams, type Nutrients, type Totals } from './nutrition'
+import { NUTRIENT_KEYS, addTotals, scaleTotals, totalsForGrams, type NutrientKey, type Nutrients, type Totals } from './nutrition'
 
 type Foods = Map<string, Pick<Food, 'homemade'>>
 
@@ -30,4 +30,11 @@ export function homemadePer100g(homemade: Homemade, foods: Map<string, { per100g
     addTotals(eaten.map((item) => totalsForGrams(foods.get(item.foodId)?.per100g ?? unknown, item.grams))),
     100 / homemade.grams,
   )
+}
+
+/** For the form's fields. An incomplete sum would look too low, so those stay empty (unknown). */
+export function nutrientsAsText(totals: Totals): Record<NutrientKey, string> {
+  return Object.fromEntries(
+    NUTRIENT_KEYS.map((key) => [key, totals[key].complete ? String(Number(totals[key].known.toFixed(key === 'salt' ? 2 : 1))) : '']),
+  ) as Record<NutrientKey, string>
 }

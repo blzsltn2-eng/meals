@@ -39,7 +39,7 @@
 *, *::before, *::after { box-sizing: border-box; }
 body, h1, h2, p, ul, ol, figure { margin: 0; }
 ul, ol { padding: 0; list-style: none; }
-button, input { font: inherit; letter-spacing: inherit; color: inherit; }
+button, input, textarea { font: inherit; letter-spacing: inherit; color: inherit; }
 button { cursor: pointer; -webkit-tap-highlight-color: transparent; }
 h1 { font-size: 1.875rem; font-weight: 750; letter-spacing: -0.02em; line-height: 1.25; }
 h2 { font-size: 1rem; font-weight: 700; }
@@ -195,7 +195,8 @@ button.row { width: 100%; border: 0; text-align: left; }
   color: var(--text);
   font-weight: 600;
 }
-.input-box input::placeholder { color: var(--muted); font-weight: 450; opacity: 1; }
+.input-box textarea { flex: 1; min-width: 0; padding: 12px 0 12px 14px; border: 0; outline: 0; background: none; resize: none; }
+.input-box textarea::placeholder, .input-box input::placeholder { color: var(--muted); font-weight: 450; opacity: 1; }
 .field-error { font-size: 0.875rem; }
 fieldset { display: grid; gap: 8px; min-width: 0; margin: 0; padding: 0; border: 0; }
 legend { margin-bottom: 5px; padding: 0; }

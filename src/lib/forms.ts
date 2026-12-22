@@ -21,6 +21,10 @@ export interface FoodDraft extends Record<'name' | 'category' | 'portionGrams' |
   homemade: HomemadeDraft | null
 }
 
+export const EMPTY_FOOD: FoodDraft = {
+  name: '', category: '', kcal: '', protein: '', carbs: '', fat: '', salt: '', portionGrams: '', homemade: null,
+}
+
 export interface FoodValues {
   name: string
   category: string

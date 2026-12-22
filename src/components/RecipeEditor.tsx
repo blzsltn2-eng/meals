@@ -18,6 +18,8 @@ import { showToast } from './Toast'
 interface Props {
   /** Leave out to make a new recipe. */
   recipe?: Recipe
+  /** A new recipe that is already filled in, for example by an AI. */
+  startDraft?: RecipeDraft
   foods: Map<string, Food>
   recipeCategories: string[]
   foodCategories: string[]
@@ -25,7 +27,7 @@ interface Props {
   onDeleted?: () => void
 }
 
-export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, onClose, onDeleted }: Props) {
+export function RecipeEditor({ recipe, startDraft, foods, recipeCategories, foodCategories, onClose, onDeleted }: Props) {
   const [start] = useState<RecipeDraft>(() => ({
     name: recipe?.name ?? '',
     category: recipe?.category ?? '',
@@ -33,7 +35,7 @@ export function RecipeEditor({ recipe, foods, recipeCategories, foodCategories, 
     suits: recipe?.suits ?? ['lunch', 'dinner'],
     ingredients: recipe?.ingredients.map(({ foodId, grams }) => ({ foodId, grams: String(grams) })) ?? [],
   }))
-  const [draft, setDraft] = useState(start)
+  const [draft, setDraft] = useState(startDraft ?? start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
   /** Name typed so far for a new food; null while that form is closed. */
