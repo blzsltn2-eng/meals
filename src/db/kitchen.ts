@@ -1,0 +1,48 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import type { FoodValues, RecipeValues } from '../lib/forms'
+import { db, type Food, type Recipe } from './db'
+
+/** All foods and recipes. Undefined for a moment while loading. */
+export function useKitchen(): { foods: Map<string, Food>; recipes: Recipe[] } | undefined {
+  return useLiveQuery(async () => {
+    const [foods, recipes] = await Promise.all([db.foods.toArray(), db.recipes.toArray()])
+    return { foods: new Map(foods.map((food) => [food.id, food])), recipes }
+  })
+}
+
+/** Adds a food, or changes the one with this id. Returns its id. */
+export async function saveFood(values: FoodValues, id?: string): Promise<string> {
+  if (id) {
+    await db.foods.update(id, { ...values })
+    return id
+  }
+  const newId = crypto.randomUUID()
+  await db.foods.add({ ...values, id: newId, source: 'own', createdAt: Date.now() })
+  return newId
+}
+
+/** Deletes a food unless recipes need it. Returns the names of those recipes; empty means deleted. */
+export async function deleteFood(id: string): Promise<string[]> {
+  return db.transaction('rw', db.foods, db.recipes, async () => {
+    const using = await db.recipes.filter((recipe) => recipe.ingredients.some((item) => item.foodId === id)).toArray()
+    if (using.length === 0) await db.foods.delete(id)
+    return using.map((recipe) => recipe.name)
+  })
+}
+
+export async function saveRecipe(values: RecipeValues, id?: string): Promise<void> {
+  // update() only touches the fields in `values`, so portionsLeft survives an edit.
+  if (id) await db.recipes.update(id, { ...values })
+  else await db.recipes.add({ ...values, id: crypto.randomUUID(), portionsLeft: 0, createdAt: Date.now() })
+}
+
+export async function deleteRecipe(id: string): Promise<void> {
+  await db.recipes.delete(id)
+}
+
+/** Cooking adds portions, eating or throwing away removes them. Never below zero. */
+export async function changePortionsLeft(id: string, by: number): Promise<void> {
+  await db.recipes.where('id').equals(id).modify((recipe) => {
+    recipe.portionsLeft = Math.max(0, recipe.portionsLeft + by)
+  })
+}
