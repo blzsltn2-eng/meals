@@ -10,7 +10,6 @@ export default defineConfig({
       // Everything the app needs is stored on the first visit, so it works offline.
       workbox: { globPatterns: ['**/*.{js,css,html,woff2,png}'] },
       manifest: {
-        id: './',
         name: 'Fitness and meals',
         short_name: 'Meals',
         description: 'Private meal planning and fitness tracking. All data stays on your device.',

@@ -16,6 +16,28 @@ A private, offline-first app for phones. All data stays in the browser on your d
 
 `design/` holds the mockups the screens are based on.
 
+## Putting it online
+
+GitHub Pages hosts the app for free from a public repository. Only the code goes online;
+what you log stays on your phone.
+
+1. On github.com, create an empty **public** repository called `meals` (no README).
+2. In the repository: Settings → Pages → Source: **GitHub Actions**.
+3. In this folder, with your own GitHub name filled in:
+
+   ```
+   git remote add origin https://github.com/YOUR-NAME/meals.git
+   git push -u origin main
+   ```
+
+4. The Actions tab shows the progress. After a few minutes the app is at
+   `https://YOUR-NAME.github.io/meals/`
+
+From then on, every push to `main` is tested and published (`.github/workflows/publish.yml`).
+
+On the phone, add the app to the home screen **before** you enter any data. On an iPhone
+the home screen app doesn't share its data with Safari.
+
 ## Food data
 
 `src/db/starterFoods.json` comes from USDA FoodData Central (public domain): Foundation
