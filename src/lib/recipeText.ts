@@ -38,9 +38,10 @@ Rules:
 - "Portions" is a whole number. The weights are for the whole recipe, not for one portion.
 - "Good for" is one or more of: breakfast, lunch, dinner, snacks.
 - Give every weight in grams, also for liquids, eggs, oil and spices. Never write pieces, cups or spoons.
-- Use raw weights, unless the name in my list says cooked.
+- Use raw weights, unless the name on the list says cooked.
 - One ingredient per line, without notes.
-- If an ingredient is in my list of foods below, copy its name exactly. Otherwise use a short, plain name.
+- Choose whatever ingredients make the best recipe. The list below is not a limit, unless I say so.
+- If an ingredient is on the list, copy its name exactly. Otherwise use a short, plain name.
 - Don't write calories; my app works those out.
 
 If I ask for something homemade that I use inside other recipes, like a broth or a sauce, use this format instead. Add "(flavour only)" to anything that is cooked along and then taken out:
@@ -50,7 +51,7 @@ Makes: 1000 g
 Ingredients:
 - Ingredient name: 400 g (flavour only)
 
-My list of foods:
+Names my app already knows:
 ${foodNames.map((name) => `- ${name}`).join('\n')}
 `
 }

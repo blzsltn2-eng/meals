@@ -95,5 +95,5 @@ test('adds up a food that is listed twice', () => {
 test('the example inside our own instructions can be read', () => {
   const [recipe, homemade] = aiInstructions(['Egg']).split('If I ask for something homemade')
   expect(read(recipe!.split('\n\nRules:')[0]!)).toMatchObject({ portions: '2', ingredients: [{ grams: '200' }] })
-  expect(read(homemade!.split('\n\nMy list')[0]!)).toMatchObject({ kind: 'homemade', makes: '1000', ingredients: [{ flavourOnly: true }] })
+  expect(read(homemade!.split('\n\nNames my app')[0]!)).toMatchObject({ kind: 'homemade', makes: '1000', ingredients: [{ flavourOnly: true }] })
 })
