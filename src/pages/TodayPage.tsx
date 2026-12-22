@@ -38,8 +38,11 @@ export function TodayPage() {
     <>
       <header className="day-header">
         <p className="muted">{longDate(dayKey, todayKey)}</p>
-        <div className="day-extras">
-          {today && today.streak.count > 0 && (
+        <button className="text-button" onClick={() => setOpen({ sheet: 'backup' })}>Backup</button>
+        <div className="day-title">
+          <h1 aria-live="polite">{dayName(dayKey, todayKey)}</h1>
+          {/* Only beside "Today": it's about now, and longer names like "Wednesday" need the room. */}
+          {dayKey === todayKey && today && today.streak.count > 0 && (
             <span
               className={today.streak.hasToday ? 'streak' : 'streak waiting'} role="img"
               aria-label={`${today.streak.count} days logged in a row${today.streak.hasToday ? '' : '. Log something today to keep it going'}`}
@@ -47,9 +50,7 @@ export function TodayPage() {
               <Flame>{today.streak.count}</Flame>
             </span>
           )}
-          <button className="text-button" onClick={() => setOpen({ sheet: 'backup' })}>Backup</button>
         </div>
-        <h1 aria-live="polite">{dayName(dayKey, todayKey)}</h1>
         <DayNav day={dayKey} today={todayKey} onChange={(next) => setChosenDay(next === todayKey ? null : next)} />
       </header>
 

@@ -325,8 +325,8 @@ legend { margin-bottom: 5px; padding: 0; }
 .pill-name { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .pills .muted { font-size: 0.75rem; font-weight: 450; }
 
-.day-extras { display: flex; align-items: center; justify-content: flex-end; gap: 14px; }
-.streak { margin: -8px 0 -2px; font-size: 0.8125rem; }
+.day-title { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.streak { margin-top: -4px; font-size: 0.8125rem; }
 .streak.waiting { opacity: 0.5; }
 .flame { position: relative; display: grid; place-items: center; width: 34px; height: 34px; color: #2b1200; font-weight: 800; letter-spacing: -0.03em; }
 .flame > * { grid-area: 1 / 1; }
