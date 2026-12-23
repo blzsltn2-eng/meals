@@ -33,6 +33,7 @@ export function TodayPage() {
   const today = useDay(dayKey, todayKey)
   const [open, setOpen] = useState<Open>(null)
   const close = () => setOpen(null)
+  const showDay = (day: string) => setChosenDay(day === todayKey ? null : day)
 
   return (
     <>
@@ -51,12 +52,12 @@ export function TodayPage() {
             </span>
           )}
         </div>
-        <DayNav day={dayKey} today={todayKey} onChange={(next) => setChosenDay(next === todayKey ? null : next)} />
+        <DayNav day={dayKey} today={todayKey} onChange={showDay} />
       </header>
 
       {today && (
         <>
-          <Summary today={today} dayKey={dayKey} />
+          <Summary today={today} dayKey={dayKey} onPickDay={showDay} />
 
           {MEALS.map(({ id, label }) => {
             const entries = today.entries.filter((entry) => entry.meal === id)
@@ -96,7 +97,7 @@ export function TodayPage() {
   )
 }
 
-function Summary({ today, dayKey }: { today: DayData; dayKey: string }) {
+function Summary({ today, dayKey, onPickDay }: { today: DayData; dayKey: string; onPickDay: (day: string) => void }) {
   const { eaten, target, budget } = today
   const goals = macroTargets(target)
   const tallest = Math.max(...today.week.flatMap((day) => [day.budget, day.kcal]))
@@ -134,10 +135,12 @@ function Summary({ today, dayKey }: { today: DayData; dayKey: string }) {
         </div>
         <ol className="week">
           {today.week.map((day) => (
-            <li key={day.label} className={day.status} aria-current={day.date === dayKey ? 'date' : undefined}>
-              <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
-              {day.label}
-              <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? ': nothing logged' : `: ${formatKcal(day.kcal)} kcal`}</span>
+            <li key={day.label} className={day.status}>
+              <button aria-current={day.date === dayKey ? 'date' : undefined} onClick={() => onPickDay(day.date)}>
+                <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
+                {day.label}
+                <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? ': nothing logged' : `: ${formatKcal(day.kcal)} kcal`}</span>
+              </button>
             </li>
           ))}
         </ol>
