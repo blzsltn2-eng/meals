@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { CheckRecipesSheet } from '../components/CheckRecipesSheet'
 import { FoodEditor } from '../components/FoodEditor'
 import { RecipeEditor } from '../components/RecipeEditor'
 import { RecipeSheet } from '../components/RecipeSheet'
@@ -33,7 +34,7 @@ interface ListRow {
 }
 
 type Open =
-  | { kind: 'recipe' | 'ai' | 'scan'; id?: string }
+  | { kind: 'recipe' | 'ai' | 'scan' | 'check'; id?: string }
   | { kind: 'food'; id?: string; draft?: FoodDraft; scanned?: Scanned }
   | { kind: 'edit-recipe'; id?: string; draft?: RecipeDraft }
   | null
@@ -104,6 +105,9 @@ export function RecipesPage() {
         {onFoods ? tr('+ New food', '+ Új étel') : tr('+ New recipe', '+ Új recept')}
       </button>
       {!onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'ai' })}>{tr('Recipe from an AI', 'Recept AI-tól')}</button>}
+      {!onFoods && recipes.length > 0 && (
+        <button className="btn soft accent" onClick={() => setOpen({ kind: 'check' })}>{tr('Check recipes with an AI', 'Receptek ellenőrzése AI-val')}</button>
+      )}
       {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'scan' })}>{tr('Scan barcode', 'Vonalkód beolvasása')}</button>}
 
       {groups.map(({ heading, items }) => (
@@ -133,6 +137,7 @@ export function RecipesPage() {
           onKnown={(id) => { showToast(tr('You already have this food.', 'Ez az étel már megvan.')); setOpen({ kind: 'food', id }) }}
         />
       )}
+      {open?.kind === 'check' && <CheckRecipesSheet recipes={recipes} foods={foods} onClose={close} />}
       {open?.kind === 'ai' && (
         <AiRecipeSheet
           foods={foods} foodCategories={categoriesOf(foodList)} onClose={close}

@@ -5,7 +5,7 @@ import { beforeAll, expect, test, vi } from 'vitest'
 const load = async () => ({
   ...(await import('./db/db')), ...(await import('./db/starterFoods')), ...(await import('./db/sport')), ...(await import('./db/translate')),
   ...(await import('./lib/dates')), ...(await import('./lib/defaults')), ...(await import('./lib/format')), ...(await import('./lib/loggable')),
-  ...(await import('./lib/nutrition')), ...(await import('./lib/recipeList')), ...(await import('./lib/recipeText')),
+  ...(await import('./lib/nutrition')), ...(await import('./lib/recipeList')), ...(await import('./lib/recipeText')), ...(await import('./lib/recipeCheck')),
 })
 let app: Awaited<ReturnType<typeof load>>
 beforeAll(async () => {
@@ -94,4 +94,21 @@ test('translates saved English names, but nothing you typed yourself', async () 
   expect(await app.db.foods.get('usda-1105314')).toMatchObject({ name: 'My banana', category: 'Mine' })
   expect(await app.db.logEntries.get('e')).toMatchObject({ name: 'Alma', totals, amountLabel: '180 g' })
   expect(await app.db.workouts.get('w')).toMatchObject({ name: 'Futás', activeKcal: 300 })
+})
+
+test('writes recipes for an AI to check, in the format the app reads back', async () => {
+  const foods = new Map((await app.db.foods.toArray()).map((food) => [food.id, food]))
+  const recipe = {
+    id: 'r', name: 'Csirkés rizs', category: 'Egytálétel', portions: 4, portionsLeft: 0, suits: ['lunch' as const, 'snacks' as const], createdAt: 1,
+    ingredients: [{ foodId: 'usda-2646170', grams: 600 }, { foodId: 'usda-747997', grams: 12.5 }, { foodId: 'gone', grams: 10 }],
+  }
+  const text = app.recipeAsText(recipe, foods)
+  expect(text).toContain('Egy adag: 156 g, legalább ')
+  expect(text).toContain('- Tojásfehérje: 12,5 g | 100 g-ban: kcal 55, fehérje 10,7, szénhidrát 2,4, zsír 0, só ?')
+  expect(app.readRecipe(text)).toMatchObject({ ok: true, value: {
+    name: 'Csirkés rizs', category: 'Egytálétel', portions: '4', suits: ['lunch', 'snacks'],
+    ingredients: [{ name: 'Csirkemell, nyers', grams: '600' }, { name: 'Tojásfehérje', grams: '12.5', nutrients: { kcal: '55', protein: '10.7', salt: '' } }, { grams: '10', nutrients: null }],
+  } })
+  const all = app.recipesToCheck([recipe, { ...recipe, name: 'Alma' }], foods)
+  expect(all.indexOf('Recept: Alma')).toBeLessThan(all.indexOf('Recept: Csirkés rizs'))
 })
