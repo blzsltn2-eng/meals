@@ -1,4 +1,5 @@
 import type { ItemKind } from '../db/db'
+import { tr } from '../lib/language'
 import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { sameTotals, type Totals } from '../lib/nutrition'
 import { IngredientTable } from './IngredientTable'
@@ -24,11 +25,11 @@ export function ItemSheet({ shown: { name, kind, amount, totals, item }, onClose
   return (
     <Sheet title={name} detail={amountLabel(kind, amount)} onClose={onClose}>
       {hasTable && <IngredientTable item={item} portions={amount} />}
-      {changed && <p className="small over">This recipe or its foods changed after you logged it. The table shows it as it is now; the values below are what was logged.</p>}
-      {kind === 'recipe' && !hasTable && <p className="muted">This recipe was deleted, so its ingredients can’t be shown.</p>}
+      {changed && <p className="small over">{tr('This recipe or its foods changed after you logged it. The table shows it as it is now; the values below are what was logged.', 'A recept vagy a hozzávalói változtak a naplózás óta. A táblázat a mostani állapotot mutatja, alatta a naplózott értékek vannak.')}</p>}
+      {kind === 'recipe' && !hasTable && <p className="muted">{tr('This recipe was deleted, so its ingredients can’t be shown.', 'Ezt a receptet törölted, ezért a hozzávalói nem láthatók.')}</p>}
       {(!hasTable || changed) && <NutrientList totals={totals} />}
       {children}
-      <button className="btn neutral" onClick={onClose}>Back</button>
+      <button className="btn neutral" onClick={onClose}>{tr('Back', 'Vissza')}</button>
     </Sheet>
   )
 }

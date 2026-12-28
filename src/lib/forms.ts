@@ -1,5 +1,6 @@
 import { parseDecimal } from './numbers'
 import type { Homemade, Meal } from '../db/db'
+import { tr } from './language'
 import { NUTRIENT_KEYS, type NutrientKey, type Nutrients } from './nutrition'
 
 /**
@@ -37,10 +38,10 @@ export interface FoodValues {
 
 /** Grams errors use the food's id as their key. */
 function checkIngredients(list: { foodId: string; grams: string }[], errors: Record<string, string>) {
-  if (list.length === 0) errors.ingredients = 'Add at least one ingredient.'
+  if (list.length === 0) errors.ingredients = tr('Add at least one ingredient.', 'Adj hozzá legalább egy hozzávalót.')
   return list.map(({ foodId, grams }) => {
     const value = parseDecimal(grams)
-    if (!value || value > 20000) errors[foodId] = 'Enter the grams.'
+    if (!value || value > 20000) errors[foodId] = tr('Enter the grams.', 'Add meg a grammot.')
     return { foodId, grams: value ?? 0 }
   })
 }
@@ -48,7 +49,7 @@ function checkIngredients(list: { foodId: string; grams: string }[], errors: Rec
 export function checkHomemade(draft: HomemadeDraft): Checked<Homemade> {
   const errors: Record<string, string> = {}
   const grams = parseDecimal(draft.grams)
-  if (!grams || grams > 50000) errors.makes = 'Enter how much it makes.'
+  if (!grams || grams > 50000) errors.makes = tr('Enter how much it makes.', 'Add meg, mennyi lesz belőle.')
   const ingredients = checkIngredients(draft.ingredients, errors)
     .map((item, index) => ({ ...item, flavourOnly: draft.ingredients[index]?.flavourOnly ?? false }))
   return finish(errors, { grams: grams ?? 0, ingredients })
@@ -58,31 +59,31 @@ export function checkFood(draft: FoodDraft): Checked<FoodValues> {
   const errors: Record<string, string> = {}
   const per100g: Nutrients = { kcal: null, protein: null, carbs: null, fat: null, salt: null }
 
-  if (!draft.name.trim()) errors.name = 'Enter a name.'
+  if (!draft.name.trim()) errors.name = tr('Enter a name.', 'Adj meg egy nevet.')
 
   for (const key of NUTRIENT_KEYS) {
     if (!draft[key].trim()) {
       // Left empty means unknown, except calories: the budget can't work without them.
-      if (key === 'kcal') errors.kcal = 'Enter the calories.'
+      if (key === 'kcal') errors.kcal = tr('Enter the calories.', 'Add meg a kalóriát.')
       continue
     }
     const value = parseDecimal(draft[key])
-    if (value === null) errors[key] = 'Enter a number.'
-    else if (key === 'kcal' && value > 902) errors.kcal = 'Too high for 100 g. Is this kJ?'
-    else if (key !== 'kcal' && value > 100) errors[key] = '100 g at most.'
+    if (value === null) errors[key] = tr('Enter a number.', 'Adj meg egy számot.')
+    else if (key === 'kcal' && value > 902) errors.kcal = tr('Too high for 100 g. Is this kJ?', 'Ez túl sok 100 grammra. Nem kJ?')
+    else if (key !== 'kcal' && value > 100) errors[key] = tr('100 g at most.', 'Legfeljebb 100 g.')
     per100g[key] = value
   }
 
   const macros = (per100g.protein ?? 0) + (per100g.carbs ?? 0) + (per100g.fat ?? 0)
   // Labels are rounded, so allow a gram too many.
   if (macros > 101 && !errors.protein && !errors.carbs && !errors.fat) {
-    errors.fat = 'Protein, carbs and fat add up to over 100 g.'
+    errors.fat = tr('Protein, carbs and fat add up to over 100 g.', 'A fehérje, szénhidrát és zsír együtt több mint 100 g.')
   }
 
   let portionGrams: number | null = null
   if (draft.portionGrams.trim()) {
     portionGrams = parseDecimal(draft.portionGrams)
-    if (!portionGrams || portionGrams > 5000) errors.portionGrams = 'Enter 1 to 5000 g, or leave empty.'
+    if (!portionGrams || portionGrams > 5000) errors.portionGrams = tr('Enter 1 to 5000 g, or leave empty.', '1 és 5000 g közötti szám, vagy hagyd üresen.')
   }
 
   const homemade = draft.homemade && checkHomemade(draft.homemade)
@@ -112,14 +113,14 @@ export interface RecipeValues {
 
 export function checkRecipe(draft: RecipeDraft): Checked<RecipeValues> {
   const errors: Record<string, string> = {}
-  if (!draft.name.trim()) errors.name = 'Enter a name.'
+  if (!draft.name.trim()) errors.name = tr('Enter a name.', 'Adj meg egy nevet.')
 
   const portions = parseDecimal(draft.portions)
   if (portions === null || !Number.isInteger(portions) || portions < 1 || portions > 100) {
-    errors.portions = 'Enter 1 to 100.'
+    errors.portions = tr('Enter 1 to 100.', '1 és 100 közötti szám.')
   }
 
-  if (draft.suits.length === 0) errors.suits = 'Choose at least one meal.'
+  if (draft.suits.length === 0) errors.suits = tr('Choose at least one meal.', 'Válassz legalább egy étkezést.')
 
   const ingredients = checkIngredients(draft.ingredients, errors)
 

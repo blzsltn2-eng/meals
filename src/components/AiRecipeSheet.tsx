@@ -2,8 +2,10 @@ import { useState } from 'react'
 import type { Food } from '../db/db'
 import { addAiFoods } from '../db/kitchen'
 import { isHousehold } from '../lib/defaults'
+import { decimalText, formatNutrient } from '../lib/format'
 import { EMPTY_FOOD, checkFood, checkHomemade, type FoodDraft, type FoodValues, type RecipeDraft } from '../lib/forms'
 import { homemadePer100g, nutrientsAsText } from '../lib/homemade'
+import { compareNames, tr } from '../lib/language'
 import type { Nutrients } from '../lib/nutrition'
 import { arrangeRecipes } from '../lib/recipeList'
 import {
@@ -13,6 +15,7 @@ import { confirmDiscard } from './Confirm'
 import { FoodEditor } from './FoodEditor'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
+import { SAVE_FAILED } from './messages'
 
 interface Props {
   foods: Map<string, Food>
@@ -46,12 +49,12 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
   }
 
   async function copy() {
-    const names = list.map((food) => food.name).sort((a, b) => a.localeCompare(b))
+    const names = list.map((food) => food.name).sort(compareNames)
     try {
       await navigator.clipboard.writeText(aiInstructions(names))
-      showToast('Copied. Paste it into your AI chat.')
+      showToast(tr('Copied. Paste it into your AI chat.', 'Kimásolva. Illeszd be az AI-csevegésbe.'))
     } catch {
-      showToast("Couldn't copy. Try again.")
+      showToast(tr("Couldn't copy. Try again.", 'Nem sikerült kimásolni. Próbáld újra.'))
     }
   }
 
@@ -89,10 +92,10 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
       newIds = await addAiFoods([...added.values()])
     } catch {
       setSaving(false)
-      showToast("Couldn't save on this device. Try again.")
+      showToast(SAVE_FAILED)
       return
     }
-    if (added.size > 0) showToast(`Added ${added.size} new ${added.size === 1 ? 'food' : 'foods'}.`)
+    if (added.size > 0) showToast(tr(`Added ${added.size} new ${added.size === 1 ? 'food' : 'foods'}.`, `${added.size} új étel hozzáadva.`))
     const idOf = new Map([...added.keys()].map((key, index) => [key, newIds[index]!]))
     const ids = choices.map((id, index) => (id === ADD ? idOf.get(sameNameKey(value.ingredients[index]!.name))! : id))
     const allFoods = new Map<string, { per100g: Nutrients }>([...foods, ...[...added.values()].map((food, index) => [newIds[index]!, food] as const)])
@@ -119,26 +122,26 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
     const matches = search.trim() ? (arrangeRecipes(list, search, 'name')[0]?.items.slice(0, 5) ?? []) : similarFoods(item.name, list)
     return (
       <>
-        <Sheet title={`Which food is “${item.name}”?`} detail={item.grams && `${item.grams} g in ${recipe.name}`} onClose={() => setChanging(null)}>
+        <Sheet title={tr(`Which food is “${item.name}”?`, `Melyik étel ez: „${item.name}”?`)} detail={item.grams && tr(`${item.grams} g in ${recipe.name}`, `${decimalText(item.grams)} g ebben: ${recipe.name}`)} onClose={() => setChanging(null)}>
           <div className="form">
             <input
-              className="search" type="search" placeholder="Search your foods" aria-label="Search your foods"
+              className="search" type="search" placeholder={tr('Search your foods', 'Keresés az ételeid között')} aria-label={tr('Search your foods', 'Keresés az ételeid között')}
               value={search} onChange={(event) => setSearch(event.target.value)}
             />
             <div>
               {matches.map((food) => (
                 <button key={food.id} type="button" className="match" onClick={() => choose(food.id)}>
-                  {food.name}<span className="muted">{food.per100g.kcal ?? '?'} kcal / 100 g</span>
+                  {food.name}<span className="muted">{formatNutrient(food.per100g.kcal)} kcal / 100 g</span>
                 </button>
               ))}
-              {matches.length === 0 && <p className="muted">{search.trim() ? 'No foods match.' : 'Nothing similar in your foods.'}</p>}
+              {matches.length === 0 && <p className="muted">{search.trim() ? tr('No foods match.', 'Nincs ilyen étel.') : tr('Nothing similar in your foods.', 'Nincs hasonló az ételeid között.')}</p>}
             </div>
             {canAddFood(item)
-              ? <button type="button" className="btn soft accent" onClick={() => choose(ADD)}>Add as a new food</button>
-              : <button type="button" className="btn soft accent" onClick={() => setAddingFood(true)}>+ New food “{item.name}”</button>}
+              ? <button type="button" className="btn soft accent" onClick={() => choose(ADD)}>{tr('Add as a new food', 'Hozzáadás új ételként')}</button>
+              : <button type="button" className="btn soft accent" onClick={() => setAddingFood(true)}>{tr(`+ New food “${item.name}”`, `+ Új étel: „${item.name}”`)}</button>}
             <div className="actions">
-              <button type="button" className="btn neutral" onClick={() => setChanging(null)}>Back</button>
-              <button type="button" className="btn neutral" onClick={() => choose(LEAVE_OUT)}>Leave it out</button>
+              <button type="button" className="btn neutral" onClick={() => setChanging(null)}>{tr('Back', 'Vissza')}</button>
+              <button type="button" className="btn neutral" onClick={() => choose(LEAVE_OUT)}>{tr('Leave it out', 'Kihagyom')}</button>
             </div>
           </div>
         </Sheet>
@@ -152,8 +155,8 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
   if (recipe) {
     const open = chosen.filter((id) => id === null).length
     return (
-      <Sheet title="Not in your foods yet" detail={recipe.name} onClose={close}>
-        <p className="muted">New foods are added with the AI’s estimates per 100 g. Tap Change to use a food you already have.</p>
+      <Sheet title={tr('Not in your foods yet', 'Még nincs az ételeid között')} detail={recipe.name} onClose={close}>
+        <p className="muted">{tr('New foods are added with the AI’s estimates per 100 g. Tap Change to use a food you already have.', 'Az új ételek az AI 100 grammra becsült értékeivel kerülnek be. A Csere gombbal választhatsz egy meglévő ételt.')}</p>
         <ul className="entries">
           {recipe.ingredients.map((item, index) => {
             const choice = chosen[index] ?? null
@@ -166,28 +169,28 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
                   {choice === ADD && (
                     <>
                       <span className="muted">
-                        New · {kcal} kcal · {protein || '?'} g protein · {carbs || '?'} g carbs · {fat || '?'} g fat · {salt || '?'} g salt
+                        {tr('New', 'Új')} · {kcal} kcal · {decimalText(protein || '?')} g {tr('protein', 'fehérje')} · {decimalText(carbs || '?')} g {tr('carbs', 'szénhidrát')} · {decimalText(fat || '?')} g {tr('fat', 'zsír')} · {decimalText(salt || '?')} g {tr('salt', 'só')}
                       </span>
-                      {isHousehold(item.name) && <span className="muted">Always at home, so not on your shopping list</span>}
-                      {caloriesLookOff(item) && <span className="small over">These calories don’t fit the other values. Please check them.</span>}
+                      {isHousehold(item.name) && <span className="muted">{tr('Always at home, so not on your shopping list', 'Mindig van otthon, ezért nem kerül a bevásárlólistára')}</span>}
+                      {caloriesLookOff(item) && <span className="small over">{tr('These calories don’t fit the other values. Please check them.', 'A kalória nem illik a többi értékhez. Ellenőrizd.')}</span>}
                     </>
                   )}
-                  {choice === LEAVE_OUT && <span className="muted">Left out</span>}
-                  {choice === null && <span className="small over">{item.nutrients ? 'The values can’t be right.' : 'No values from the AI.'} Please choose.</span>}
-                  {choice && choice !== ADD && choice !== LEAVE_OUT && <span className="muted">Uses your {foods.get(choice)?.name ?? 'new food'}</span>}
+                  {choice === LEAVE_OUT && <span className="muted">{tr('Left out', 'Kihagyva')}</span>}
+                  {choice === null && <span className="small over">{item.nutrients ? tr('The values can’t be right.', 'Az értékek nem lehetnek jók.') : tr('No values from the AI.', 'Az AI nem adott értékeket.')} {tr('Please choose.', 'Válassz ételt.')}</span>}
+                  {choice && choice !== ADD && choice !== LEAVE_OUT && <span className="muted">{tr('Uses your', 'Ezt használja:')} {foods.get(choice)?.name ?? tr('new food', 'új étel')}</span>}
                 </span>
                 <button
-                  type="button" className="btn soft accent" aria-label={`${choice === null ? 'Choose' : 'Change'} ${item.name}`}
+                  type="button" className="btn soft accent" aria-label={`${choice === null ? tr('Choose', 'Választás') : tr('Change', 'Csere')}: ${item.name}`}
                   onClick={() => { setSearch(''); setChanging(index) }}
-                >{choice === null ? 'Choose' : 'Change'}</button>
+                >{choice === null ? tr('Choose', 'Választás') : tr('Change', 'Csere')}</button>
               </li>
             )
           })}
         </ul>
         <div className="actions">
-          <button type="button" className="btn neutral" onClick={() => setRecipe(undefined)}>Back</button>
+          <button type="button" className="btn neutral" onClick={() => setRecipe(undefined)}>{tr('Back', 'Vissza')}</button>
           <button type="button" className="btn primary" disabled={open > 0 || saving} onClick={() => finish(recipe, chosen)}>
-            {chosen.includes(ADD) ? 'Add and continue' : 'Continue'}
+            {chosen.includes(ADD) ? tr('Add and continue', 'Hozzáadás és tovább') : tr('Continue', 'Tovább')}
           </button>
         </div>
       </Sheet>
@@ -195,26 +198,26 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
   }
 
   return (
-    <Sheet title="Recipe from an AI" detail="Works with any AI chat" onClose={close}>
+    <Sheet title={tr('Recipe from an AI', 'Recept AI-tól')} detail={tr('Works with any AI chat', 'Bármelyik AI-csevegéssel működik')} onClose={close}>
       <form className="form" noValidate onSubmit={check}>
         <div className="text-field">
-          <p className="field-label">1. Copy this into the chat and say what you’d like to eat</p>
-          <button type="button" className="btn soft accent" onClick={copy}>Copy AI instructions</button>
-          <p className="small muted">Includes the names of your foods, but nothing you logged and nothing about you.</p>
+          <p className="field-label">{tr('1. Copy this into the chat and say what you’d like to eat', '1. Másold be ezt a csevegésbe, és írd meg, mit ennél')}</p>
+          <button type="button" className="btn soft accent" onClick={copy}>{tr('Copy AI instructions', 'AI-utasítások másolása')}</button>
+          <p className="small muted">{tr('Includes the names of your foods, but nothing you logged and nothing about you.', 'Az ételeid nevét tartalmazza, de a naplódat és a személyes adataidat nem.')}</p>
         </div>
         <div className="text-field">
-          <label htmlFor="ai-reply">2. Paste the AI’s whole reply here</label>
+          <label htmlFor="ai-reply">{tr('2. Paste the AI’s whole reply here', '2. Illeszd be ide az AI teljes válaszát')}</label>
           <span className="input-box">
             <textarea
-              id="ai-reply" rows={7} value={text} placeholder={'Recipe: …\nPortions: …\nIngredients:\n- …'} aria-invalid={Boolean(error)}
+              id="ai-reply" rows={7} value={text} placeholder={tr('Recipe: …\nPortions: …\nIngredients:\n- …', 'Recept: …\nAdagok: …\nHozzávalók:\n- …')} aria-invalid={Boolean(error)}
               aria-describedby={error ? 'ai-reply-error' : undefined} onChange={(event) => setText(event.target.value)}
             />
           </span>
           {error && <p id="ai-reply-error" className="field-error" role="alert">{error}</p>}
         </div>
         <div className="actions">
-          <button type="button" className="btn neutral" onClick={close}>Cancel</button>
-          <button className="btn primary" disabled={!text.trim()}>Check recipe</button>
+          <button type="button" className="btn neutral" onClick={close}>{tr('Cancel', 'Mégse')}</button>
+          <button className="btn primary" disabled={!text.trim()}>{tr('Check recipe', 'Recept ellenőrzése')}</button>
         </div>
       </form>
     </Sheet>

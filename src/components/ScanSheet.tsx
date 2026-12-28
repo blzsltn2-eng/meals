@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import type { Food } from '../db/db'
 import { cleanBarcode, lookUpBarcode } from '../lib/barcode'
 import { EMPTY_FOOD, type FoodDraft } from '../lib/forms'
+import { tr } from '../lib/language'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 
@@ -51,28 +52,28 @@ export function ScanSheet({ foods, onKnown, onNew, onClose }: Props) {
     event.preventDefault()
     const code = cleanBarcode(typed)
     if (code) void find(code)
-    else setError('That number isn’t right. Check for a missing or wrong digit.')
+    else setError(tr('That number isn’t right. Check for a missing or wrong digit.', 'Ez a szám nem jó. Nézd meg, nem hiányzik vagy hibás-e egy számjegy.'))
   }
 
   return (
-    <Sheet title="Scan barcode" done onClose={onClose}>
+    <Sheet title={tr('Scan barcode', 'Vonalkód beolvasása')} done onClose={onClose}>
       {barcode === null ? (
         <>
           <Camera onRead={find} />
           <form className="form" noValidate onSubmit={submit}>
-            <TextField label="Or type the number under the barcode" numeric value={typed} error={error} onChange={(value) => { setTyped(value); setError(undefined) }} />
-            <button className="btn soft accent">Look it up</button>
+            <TextField label={tr('Or type the number under the barcode', 'Vagy írd be a vonalkód alatti számot')} numeric value={typed} error={error} onChange={(value) => { setTyped(value); setError(undefined) }} />
+            <button className="btn soft accent">{tr('Look it up', 'Keresés')}</button>
           </form>
-          <p className="small muted">New products are looked up in Open Food Facts, a free public database. Only the barcode is sent, nothing about you or your meals.</p>
+          <p className="small muted">{tr('New products are looked up in Open Food Facts, a free public database. Only the barcode is sent, nothing about you or your meals.', 'Az új termékeket az Open Food Facts ingyenes, nyilvános adatbázisban keressük meg. Csak a vonalkódot küldjük el, rólad vagy az étkezéseidről semmit.')}</p>
         </>
       ) : failed ? (
         <>
-          <p role="alert">Couldn’t reach Open Food Facts. Check your internet connection.</p>
-          <button className="btn primary" onClick={() => find(barcode)}>Try again</button>
-          <button className="btn soft accent" onClick={() => onNew(EMPTY_FOOD, { barcode, found: false })}>Fill it in myself</button>
-          <button className="btn neutral" onClick={() => setBarcode(null)}>Scan another</button>
+          <p role="alert">{tr('Couldn’t reach Open Food Facts. Check your internet connection.', 'Az Open Food Facts nem érhető el. Ellenőrizd az internetkapcsolatot.')}</p>
+          <button className="btn primary" onClick={() => find(barcode)}>{tr('Try again', 'Újra')}</button>
+          <button className="btn soft accent" onClick={() => onNew(EMPTY_FOOD, { barcode, found: false })}>{tr('Fill it in myself', 'Kitöltöm én')}</button>
+          <button className="btn neutral" onClick={() => setBarcode(null)}>{tr('Scan another', 'Másik beolvasása')}</button>
         </>
-      ) : <p role="status">Looking up {barcode}…</p>}
+      ) : <p role="status">{tr(`Looking up ${barcode}…`, `Keresés: ${barcode}…`)}</p>}
     </Sheet>
   )
 }
@@ -136,9 +137,9 @@ function Camera({ onRead }: { onRead: (code: string) => void }) {
       stop()
       const name = reason instanceof Error ? reason.name : ''
       setProblem(
-        name === 'NotAllowedError' ? 'The camera is blocked. Allow it for this app in your phone’s settings, or type the number below.'
-        : name === 'NotFoundError' || !navigator.mediaDevices ? 'No camera found. Type the number below.'
-        : 'The scanner didn’t start. The first scan needs internet. You can also type the number below.',
+        name === 'NotAllowedError' ? tr('The camera is blocked. Allow it for this app in your phone’s settings, or type the number below.', 'A kamera le van tiltva. Engedélyezd a telefon beállításaiban, vagy írd be alább a számot.')
+        : name === 'NotFoundError' || !navigator.mediaDevices ? tr('No camera found. Type the number below.', 'Nincs kamera. Írd be alább a számot.')
+        : tr('The scanner didn’t start. The first scan needs internet. You can also type the number below.', 'A beolvasó nem indult el. Az első beolvasáshoz internet kell. A számot be is írhatod alább.'),
       )
     }
 
@@ -149,8 +150,8 @@ function Camera({ onRead }: { onRead: (code: string) => void }) {
   if (problem) return <p className="small over" role="alert">{problem}</p>
   return (
     <div className="camera">
-      <video ref={video} playsInline muted aria-label="Camera picture" />
-      <p>Hold the barcode inside the frame</p>
+      <video ref={video} playsInline muted aria-label={tr('Camera picture', 'Kamerakép')} />
+      <p>{tr('Hold the barcode inside the frame', 'Tartsd a vonalkódot a kereten belül')}</p>
     </div>
   )
 }

@@ -3,6 +3,8 @@ import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
+import { DELETE_FAILED, SAVE_FAILED } from './messages'
+import { tr } from '../lib/language'
 
 interface Props {
   title: string
@@ -18,7 +20,7 @@ interface Props {
 }
 
 /** A sheet with a form: saving, errors, "close without saving?" and deleting work the same everywhere. */
-export function FormSheet({ title, detail, saveLabel = 'Save', draft, onSave, onClose, remove, children }: Props) {
+export function FormSheet({ title, detail, saveLabel = tr('Save', 'Mentés'), draft, onSave, onClose, remove, children }: Props) {
   const [start] = useState(() => JSON.stringify(draft))
   const [saving, setSaving] = useState(false)
 
@@ -49,19 +51,19 @@ export function FormSheet({ title, detail, saveLabel = 'Save', draft, onSave, on
             const saved = await onSave()
             if (!saved) focusFirstError(form)
             return saved
-          }, "Couldn't save on this device. Try again.")
+          }, SAVE_FAILED)
         }}
       >
         {children}
         <div className="actions">
-          <button type="button" className="btn neutral" onClick={close}>Cancel</button>
+          <button type="button" className="btn neutral" onClick={close}>{tr('Cancel', 'Mégse')}</button>
           <button className="btn primary" disabled={saving}>{saveLabel}</button>
         </div>
         {remove && (
           <button
             type="button" className="btn danger"
             onClick={async () => {
-              if (await confirmDelete(remove.name)) void run(async () => { await remove.action() }, "Couldn't delete it. Try again.")
+              if (await confirmDelete(remove.name)) void run(async () => { await remove.action() }, DELETE_FAILED)
             }}
           >{remove.label}</button>
         )}

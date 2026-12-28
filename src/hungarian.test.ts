@@ -1,0 +1,97 @@
+import 'fake-indexeddb/auto'
+import { beforeAll, expect, test, vi } from 'vitest'
+
+// The language is fixed when the files load, so they are imported after choosing it.
+const load = async () => ({
+  ...(await import('./db/db')), ...(await import('./db/starterFoods')), ...(await import('./db/sport')), ...(await import('./db/translate')),
+  ...(await import('./lib/dates')), ...(await import('./lib/defaults')), ...(await import('./lib/format')), ...(await import('./lib/loggable')),
+  ...(await import('./lib/nutrition')), ...(await import('./lib/recipeList')), ...(await import('./lib/recipeText')),
+})
+let app: Awaited<ReturnType<typeof load>>
+beforeAll(async () => {
+  vi.stubGlobal('document', {})
+  vi.stubGlobal('localStorage', { getItem: () => null, setItem: () => {} })
+  app = await load()
+})
+
+test('writes dates, numbers and amounts the Hungarian way', () => {
+  expect(app.dayName('2026-12-24', '2026-12-22')).toBe('Csütörtök')
+  expect(app.longDate('2026-12-22', '2026-12-22')).toBe('Kedd, dec. 22.')
+  expect(app.formatNumber(1.5)).toBe('1,5')
+  expect(app.formatSaltOfLimit({ known: 3.21, complete: false }, 5.5)).toBe('só legalább 3,2 / 5,5 g')
+  expect(app.amountLabel('recipe', 1.5)).toBe('1,5 adag')
+  expect(['1,5 adag', '1.5 portions', '1200 g'].map(app.amountFromLabel)).toEqual([1.5, 1.5, 1200])
+})
+
+test('finds foods without accents', () => {
+  const foods = [{ name: 'Őszibarack', category: '', createdAt: 0 }, { name: 'Alma', category: '', createdAt: 0 }]
+  expect(app.arrangeRecipes(foods, 'oszi', 'name')[0]?.items[0]?.name).toBe('Őszibarack')
+})
+
+test('knows what is always at home', () => {
+  expect(['Só', 'csapvíz', 'Kristálycukor', 'Tengeri só', 'Salt'].every(app.isHousehold)).toBe(true)
+  expect(['Sós mandula', 'Sonka', 'Ásványvíz', 'Vaníliás cukor'].some(app.isHousehold)).toBe(false)
+})
+
+const RECEPT = `Persze! Íme:
+
+**Recept:** Lecsós csirke
+**Kategória:** Egytálétel
+**Adagok:** 4
+**Mire jó:** ebéd, vacsora
+
+**Hozzávalók:**
+- Csirkemell, nyers: 60 dkg | 100 g-ban: kcal 113, fehérje 22,5, szénhidrát 0, zsír 1,9, só 0,1
+- Tejszín: 2 dl | 100 g-ban: kcal 200, fehérje 2, szénhidrát 4, zsír 20, só ?
+- Só: 5 g | 100 g-ban: kcal 0, fehérje 0, szénhidrát 0, zsír 0, só 100
+
+Jó étvágyat!`
+
+test('reads a Hungarian recipe', () => {
+  const result = app.readRecipe(RECEPT)
+  expect(result).toMatchObject({ ok: true, value: {
+    kind: 'recipe', name: 'Lecsós csirke', category: 'Egytálétel', portions: '4', suits: ['lunch', 'dinner'],
+    ingredients: [
+      { name: 'Csirkemell, nyers', grams: '600', nutrients: { kcal: '113', protein: '22.5', carbs: '0', fat: '1.9', salt: '0.1' } },
+      { name: 'Tejszín', grams: '200', nutrients: { fat: '20', salt: '' } },
+      { name: 'Só', grams: '5', nutrients: { salt: '100' } },
+    ],
+  } })
+})
+
+test('reads its own example, homemade foods and English replies', () => {
+  const [, recipe] = /:\n\n(Recept:[^]*?)\n\nSzabályok/.exec(app.aiInstructions(['Tojás']))!
+  expect(app.readRecipe(recipe!)).toMatchObject({ ok: true, value: { portions: '2', ingredients: [{ name: 'Hozzávaló neve', grams: '200', nutrients: { salt: '0.1' } }] } })
+  expect(app.readRecipe('Házi: Húsleves\nMennyiség: 2 l\nHozzávalók:\n- Marhacsont: 1 kg (csak ízesít) | 100 g-ban: kcal 150, fehérje 10')).toMatchObject({
+    ok: true, value: { kind: 'homemade', name: 'Húsleves', makes: '2000', ingredients: [{ name: 'Marhacsont', grams: '1000', flavourOnly: true, nutrients: { protein: '10' } }] },
+  })
+  expect(app.readRecipe('Recipe: Soup\nGood for: lunch\nIngredients:\n- Leek: 200 g')).toMatchObject({ ok: true, value: { name: 'Soup', suits: ['lunch'] } })
+})
+
+test('adds the starter lists in Hungarian, each name once', async () => {
+  await app.addStarterFoods()
+  await app.addStarterActivities()
+  const foods = await app.db.foods.toArray()
+  expect(new Set(foods.map((food) => food.name)).size).toBe(foods.length)
+  expect(await app.db.foods.get('usda-748967')).toMatchObject({ name: 'Tojás', category: 'Tojás és tejtermék', source: 'usda' })
+  expect(foods.some((food) => 'nameHu' in food)).toBe(false)
+  expect(foods.filter((food) => food.atHome).map((food) => food.name).sort()).toEqual(['Cukor', 'Só'])
+  expect(await app.db.activities.get('running')).toMatchObject({ name: 'Futás', detail: 'Kb. 8 km/h' })
+})
+
+test('translates saved English names, but nothing you typed yourself', async () => {
+  const amount = { known: 1, complete: true }
+  const totals = { kcal: amount, protein: amount, carbs: amount, fat: amount, salt: amount }
+  const own = { ...(await app.db.foods.get('usda-748967'))!, id: 'own', name: 'Egg', category: 'Fruit', source: 'own' as const }
+  await app.db.foods.bulkPut([own, { ...own, id: 'usda-1750341', name: 'Apple', source: 'usda' }, { ...own, id: 'usda-1105314', name: 'My banana', category: 'Mine' }])
+  await app.db.logEntries.add({
+    id: 'e', date: '2026-12-20', meal: 'lunch', item: { kind: 'food', id: 'usda-1750341' }, name: 'Apple', amountLabel: '180 g', totals, fromPrep: 0, createdAt: 1,
+  })
+  await app.db.workouts.add({ id: 'w', date: '2026-12-20', activityId: 'running', name: 'Running', minutes: 30, activeKcal: 300, percent: 50, createdAt: 1 })
+  await app.translateSaved()
+  expect(await app.db.foods.get('own')).toMatchObject({ name: 'Egg', category: 'Gyümölcs' })
+  expect(await app.db.foods.get('usda-1750341')).toMatchObject({ name: 'Alma', category: 'Gyümölcs' })
+  expect(await app.db.foods.get('usda-1105314')).toMatchObject({ name: 'My banana', category: 'Mine' })
+  expect(await app.db.logEntries.get('e')).toMatchObject({ name: 'Alma', totals, amountLabel: '180 g' })
+  expect(await app.db.workouts.get('w')).toMatchObject({ name: 'Futás', activeKcal: 300 })
+})

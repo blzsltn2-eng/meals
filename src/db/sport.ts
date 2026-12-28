@@ -1,10 +1,11 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { compareNames, language } from '../lib/language'
 import { STARTER_ACTIVITIES } from '../lib/sport'
 import { db, type Activity, type Workout } from './db'
 import { getSettings, saveSettings } from './settings'
 
 export const useActivities = () =>
-  useLiveQuery(async () => (await db.activities.toArray()).sort((a, b) => a.createdAt - b.createdAt || a.name.localeCompare(b.name)))
+  useLiveQuery(async () => (await db.activities.toArray()).sort((a, b) => a.createdAt - b.createdAt || compareNames(a.name, b.name)))
 
 export const useRecentWorkouts = (count: number) =>
   useLiveQuery(() => db.workouts.orderBy('date').reverse().limit(count).toArray(), [count])
@@ -12,7 +13,7 @@ export const useRecentWorkouts = (count: number) =>
 export async function addStarterActivities(): Promise<void> {
   await db.transaction('rw', db.activities, db.settings, async () => {
     if ((await getSettings()).hasStarterActivities) return
-    await db.activities.bulkPut(STARTER_ACTIVITIES.map((activity) => ({ ...activity, kcalPerHour: null, createdAt: 0 })))
+    await db.activities.bulkPut(STARTER_ACTIVITIES.map((activity) => ({ ...activity, name: activity.name[language], detail: activity.detail[language], kcalPerHour: null, createdAt: 0 })))
     await saveSettings({ hasStarterActivities: true })
   })
 }

@@ -1,11 +1,12 @@
+import { tr } from '../lib/language'
 import { formatAmount, type Totals } from '../lib/nutrition'
 
 const ROWS = [
-  { key: 'kcal', label: 'Calories', unit: 'kcal', decimals: 0 },
-  { key: 'protein', label: 'Protein', unit: 'g', decimals: 1 },
-  { key: 'carbs', label: 'Carbs', unit: 'g', decimals: 1 },
-  { key: 'fat', label: 'Fat', unit: 'g', decimals: 1 },
-  { key: 'salt', label: 'Salt', unit: 'g', decimals: 1 },
+  { key: 'kcal', label: tr('Calories', 'Kalória'), unit: 'kcal', decimals: 0 },
+  { key: 'protein', label: tr('Protein', 'Fehérje'), unit: 'g', decimals: 1 },
+  { key: 'carbs', label: tr('Carbs', 'Szénhidrát'), unit: 'g', decimals: 1 },
+  { key: 'fat', label: tr('Fat', 'Zsír'), unit: 'g', decimals: 1 },
+  { key: 'salt', label: tr('Salt', 'Só'), unit: 'g', decimals: 1 },
 ] as const
 
 export function NutrientList({ totals }: { totals: Totals }) {

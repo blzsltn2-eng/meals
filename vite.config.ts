@@ -17,9 +17,10 @@ export default defineConfig({
         }],
       },
       manifest: {
-        name: 'Fitness and meals',
-        short_name: 'Meals',
-        description: 'Private meal planning and fitness tracking. All data stays on your device.',
+        lang: 'hu',
+        name: 'Étrend és edzés',
+        short_name: 'Étrend',
+        description: 'Étrendtervezés és edzésnapló. Minden adat a készülékeden marad.',
         start_url: './',
         scope: './',
         display: 'standalone',

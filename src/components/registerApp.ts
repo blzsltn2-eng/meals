@@ -1,5 +1,6 @@
 import { registerSW } from 'virtual:pwa-register'
 import { askConfirm } from './Confirm'
+import { tr } from '../lib/language'
 
 /**
  * Starts the service worker: a small script the browser keeps, which stores the
@@ -10,9 +11,9 @@ export function registerApp() {
   const update = registerSW({
     onNeedRefresh() {
       void askConfirm({
-        title: 'A new version is ready',
-        detail: 'The app reloads once. Your data stays.',
-        yes: 'Update now', no: 'Later', safe: true,
+        title: tr('A new version is ready', 'Új verzió érhető el'),
+        detail: tr('The app reloads once. Your data stays.', 'Az alkalmazás egyszer újratölt. Az adataid megmaradnak.'),
+        yes: tr('Update now', 'Frissítés most'), no: tr('Later', 'Később'), safe: true,
       }).then((yes) => (yes ? update(true) : undefined))
     },
   })

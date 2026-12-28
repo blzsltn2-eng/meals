@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Food, Recipe } from '../db/db'
 import { deleteRecipe, saveRecipe } from '../db/kitchen'
 import { checkRecipe, type RecipeDraft } from '../lib/forms'
+import { tr } from '../lib/language'
 import { parseDecimal } from '../lib/numbers'
 import { recipePortion } from '../lib/recipe'
 import { MEALS } from '../meals'
@@ -14,6 +15,7 @@ import { NutrientList } from './NutrientList'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
+import { DELETE_FAILED, SAVE_FAILED } from './messages'
 
 interface Props {
   /** Leave out to make a new recipe. */
@@ -73,7 +75,7 @@ export function RecipeEditor({ recipe, startDraft, foods, recipeCategories, food
       onClose()
     } catch {
       setSaving(false)
-      showToast("Couldn't save on this device. Try again.")
+      showToast(SAVE_FAILED)
     }
   }
 
@@ -83,28 +85,28 @@ export function RecipeEditor({ recipe, startDraft, foods, recipeCategories, food
       await deleteRecipe(recipe.id)
       onDeleted?.()
     } catch {
-      showToast("Couldn't delete it. Try again.")
+      showToast(DELETE_FAILED)
     }
   }
 
   return (
     <>
-      <Sheet title={recipe ? 'Edit recipe' : 'New recipe'} onClose={close}>
+      <Sheet title={recipe ? tr('Edit recipe', 'Recept szerkesztése') : tr('New recipe', 'Új recept')} onClose={close}>
         <form className="form" noValidate onSubmit={save}>
-          <TextField label="Recipe" value={draft.name} error={errors.name} onChange={(name) => change({ name })} />
+          <TextField label={tr('Recipe', 'Recept')} value={draft.name} error={errors.name} onChange={(name) => change({ name })} />
           <div className="form-grid wide-first">
             <TextField
-              label="Category" placeholder="Optional" suggestions={recipeCategories}
+              label={tr('Category', 'Kategória')} placeholder={tr('Optional', 'Nem kötelező')} suggestions={recipeCategories}
               value={draft.category} onChange={(category) => change({ category })}
             />
             <TextField
-              label="Portions" numeric value={draft.portions} error={errors.portions}
+              label={tr('Portions', 'Adagok')} numeric value={draft.portions} error={errors.portions}
               onChange={(portions) => change({ portions })}
             />
           </div>
 
           <ChoiceField
-            label="Good for" options={MEALS.map(({ id, label }) => ({ value: id, label }))} value={draft.suits} error={errors.suits}
+            label={tr('Good for', 'Mire jó')} options={MEALS.map(({ id, label }) => ({ value: id, label }))} value={draft.suits} error={errors.suits}
             onChange={(meal) => change({
               suits: draft.suits.includes(meal) ? draft.suits.filter((other) => other !== meal) : [...draft.suits, meal],
             })}
@@ -117,16 +119,16 @@ export function RecipeEditor({ recipe, startDraft, foods, recipeCategories, food
 
           {draft.ingredients.length > 0 && (
             <div>
-              <p className="label">Per portion</p>
+              <p className="label">{tr('Per portion', 'Egy adagban')}</p>
               <NutrientList totals={preview} />
             </div>
           )}
 
           <div className="actions">
-            <button type="button" className="btn neutral" onClick={close}>Cancel</button>
-            <button className="btn primary" disabled={saving}>Save recipe</button>
+            <button type="button" className="btn neutral" onClick={close}>{tr('Cancel', 'Mégse')}</button>
+            <button className="btn primary" disabled={saving}>{tr('Save recipe', 'Recept mentése')}</button>
           </div>
-          {recipe && <button type="button" className="btn danger" onClick={remove}>Delete recipe</button>}
+          {recipe && <button type="button" className="btn danger" onClick={remove}>{tr('Delete recipe', 'Recept törlése')}</button>}
         </form>
       </Sheet>
 

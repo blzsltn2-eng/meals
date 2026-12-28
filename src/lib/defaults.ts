@@ -1,4 +1,5 @@
 import type { Meal, Settings } from '../db/db'
+import { plain } from './language'
 
 export const DEFAULT_SETTINGS: Settings = {
   id: 'main',
@@ -25,5 +26,7 @@ export function guessMeals(category: string): Meal[] {
   return ['lunch', 'dinner']
 }
 
-/** Things everyone has, so they start as "always at home". */
-export const isHousehold = (name: string) => /^((tap|table|sea|white|granulated) )?(water|salt|sugar)(, (tap|table|sea|white|granulated))?$/i.test(name.trim())
+/** Things everyone has, so they start as "always at home". In both languages. */
+export const isHousehold = (name: string) =>
+  /^((tap|table|sea|white|granulated) )?(water|salt|sugar)(, (tap|table|sea|white|granulated))?$/i.test(name.trim())
+  || /^((asztali|tengeri|feher) (so|cukor)|(csap)?viz|so|(kristaly)?cukor)$/.test(plain(name.trim()))

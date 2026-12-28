@@ -1,3 +1,5 @@
+import { capital, locale, tr } from './language'
+
 /**
  * Days are stored as local 'YYYY-MM-DD' text. toISOString() would use UTC, so a
  * late-evening snack could land on the wrong day.
@@ -12,6 +14,9 @@ export function fromDayKey(key: string): Date {
   const [year = 0, month = 1, day = 1] = key.split('-').map(Number)
   return new Date(year, month - 1, day)
 }
+
+/** A day as text in the language of the app. */
+export const showDate = (day: string, options: Intl.DateTimeFormatOptions) => fromDayKey(day).toLocaleDateString(locale, options)
 
 /** Counts calendar days, so it stays right when the clocks change. */
 export function addDays(key: string, days: number): string {
@@ -38,15 +43,14 @@ export function monthGrid(year: number, monthIndex: number): (string | null)[] {
 
 /** "Today", "Yesterday", "Tomorrow", or the weekday for days further away. */
 export function dayName(day: string, today: string): string {
-  if (day === today) return 'Today'
-  if (day === addDays(today, -1)) return 'Yesterday'
-  if (day === addDays(today, 1)) return 'Tomorrow'
-  return fromDayKey(day).toLocaleDateString('en-GB', { weekday: 'long' })
+  if (day === today) return tr('Today', 'Ma')
+  if (day === addDays(today, -1)) return tr('Yesterday', 'Tegnap')
+  if (day === addDays(today, 1)) return tr('Tomorrow', 'Holnap')
+  return capital(showDate(day, { weekday: 'long' }))
 }
 
 /** "Tuesday, 22 Dec", with the year only when it isn't this year. */
 export function longDate(day: string, today: string): string {
-  const date = fromDayKey(day)
   const year = day.slice(0, 4) === today.slice(0, 4) ? undefined : 'numeric'
-  return `${date.toLocaleDateString('en-GB', { weekday: 'long' })}, ${date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year })}`
+  return `${capital(showDate(day, { weekday: 'long' }))}, ${showDate(day, { day: 'numeric', month: 'short', year })}`
 }

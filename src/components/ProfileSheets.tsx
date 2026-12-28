@@ -3,13 +3,15 @@ import { removeWeight, saveWeight, type Body } from '../db/body'
 import { saveSettings } from '../db/settings'
 import { toDayKey, longDate } from '../lib/dates'
 import { isRateTooFast, type Goal, type Sex } from '../lib/energy'
-import { formatKcal } from '../lib/format'
+import { formatKcal, formatNumber } from '../lib/format'
+import { tr } from '../lib/language'
 import { parseDecimal } from '../lib/numbers'
 import { bmi, minimumKcal } from '../lib/target'
 import { ChoiceField } from './ChoiceField'
 import { FormSheet } from './FormSheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
+import { REMOVE_FAILED } from './messages'
 
 type Errors = Record<string, string>
 const inRange = (text: string, min: number, max: number) => {
@@ -33,10 +35,10 @@ export function ProfileSheet({ body, onClose }: { body: Body; onClose: () => voi
     const heightCm = inRange(height, 120, 230)
     const kg = inRange(weight, 30, 300)
     const found: Errors = {}
-    if (!sex) found.sex = 'Choose one; the formula needs it.'
-    if (!year || !Number.isInteger(year)) found.birthYear = 'Enter a year. The formula is for adults of 18 and over.'
-    if (!heightCm) found.height = 'Enter 120 to 230 cm.'
-    if (!kg) found.weight = 'Enter 30 to 300 kg.'
+    if (!sex) found.sex = tr('Choose one; the formula needs it.', 'Válassz egyet, a képlethez kell.')
+    if (!year || !Number.isInteger(year)) found.birthYear = tr('Enter a year. The formula is for adults of 18 and over.', 'Adj meg egy évszámot. A képlet 18 éven felülieknek szól.')
+    if (!heightCm) found.height = tr('Enter 120 to 230 cm.', '120 és 230 cm közötti szám.')
+    if (!kg) found.weight = tr('Enter 30 to 300 kg.', '30 és 300 kg közötti szám.')
     setErrors(found)
     if (!sex || !year || !heightCm || !kg || Object.keys(found).length > 0) return false
     await saveSettings({ sex, birthYear: year, heightCm, activityFactor })
@@ -45,21 +47,21 @@ export function ProfileSheet({ body, onClose }: { body: Body; onClose: () => voi
   }
 
   return (
-    <FormSheet title="Your profile" detail="Used to estimate your daily calories" draft={[sex, birthYear, height, weight, activityFactor]} onSave={save} onClose={onClose}>
+    <FormSheet title={tr('Your profile', 'Profilod')} detail={tr('Used to estimate your daily calories', 'A napi kalória becsléséhez')} draft={[sex, birthYear, height, weight, activityFactor]} onSave={save} onClose={onClose}>
       <ChoiceField
-        label="Sex used in the formula" value={sex} onChange={setSex} error={errors.sex}
-        options={[{ value: 'female', label: 'Female' }, { value: 'male', label: 'Male' }]}
+        label={tr('Sex used in the formula', 'Nem (a képlethez)')} value={sex} onChange={setSex} error={errors.sex}
+        options={[{ value: 'female', label: tr('Female', 'Nő') }, { value: 'male', label: tr('Male', 'Férfi') }]}
       />
-      <TextField label="Year of birth" numeric value={birthYear} onChange={setBirthYear} error={errors.birthYear} />
+      <TextField label={tr('Year of birth', 'Születési év')} numeric value={birthYear} onChange={setBirthYear} error={errors.birthYear} />
       <div className="form-grid">
-        <TextField label="Height" unit="cm" numeric value={height} onChange={setHeight} error={errors.height} />
-        <TextField label="Weight" unit="kg" numeric value={weight} onChange={setWeight} error={errors.weight} />
+        <TextField label={tr('Height', 'Magasság')} unit="cm" numeric value={height} onChange={setHeight} error={errors.height} />
+        <TextField label={tr('Weight', 'Testsúly')} unit="kg" numeric value={weight} onChange={setWeight} error={errors.weight} />
       </div>
       <ChoiceField
-        label="Everyday movement, without workouts" value={activityFactor} onChange={setActivityFactor}
-        options={[{ value: 1.2, label: 'Mostly sitting' }, { value: 1.35, label: 'Mixed' }, { value: 1.5, label: 'On my feet' }]}
+        label={tr('Everyday movement, without workouts', 'Mindennapi mozgás, edzés nélkül')} value={activityFactor} onChange={setActivityFactor}
+        options={[{ value: 1.2, label: tr('Mostly sitting', 'Többnyire ülök') }, { value: 1.35, label: tr('Mixed', 'Vegyes') }, { value: 1.5, label: tr('On my feet', 'Sokat állok, járok') }]}
       />
-      <p className="small muted">Workouts are added separately, so don’t count them here.</p>
+      <p className="small muted">{tr('Workouts are added separately, so don’t count them here.', 'Az edzések külön számítanak, ide ne vedd bele őket.')}</p>
     </FormSheet>
   )
 }
@@ -82,13 +84,13 @@ export function GoalSheet({ body, onClose }: { body: Body; onClose: () => void }
     const kg = inRange(goalWeight, 30, 300)
     const weeklyRateKg = inRange(rate, 0.1, 1)
     const found: Errors = {}
-    if (!kg) found.goalWeight = 'Enter 30 to 300 kg.'
-    else if (weightKg && goal === 'lose' && kg >= weightKg) found.goalWeight = `Enter less than ${weightKg} kg.`
-    else if (weightKg && goal === 'gain' && kg <= weightKg) found.goalWeight = `Enter more than ${weightKg} kg.`
+    if (!kg) found.goalWeight = tr('Enter 30 to 300 kg.', '30 és 300 kg közötti szám.')
+    else if (weightKg && goal === 'lose' && kg >= weightKg) found.goalWeight = tr(`Enter less than ${weightKg} kg.`, `Kevesebb legyen, mint ${formatNumber(weightKg)} kg.`)
+    else if (weightKg && goal === 'gain' && kg <= weightKg) found.goalWeight = tr(`Enter more than ${weightKg} kg.`, `Több legyen, mint ${formatNumber(weightKg)} kg.`)
     else if (goal === 'lose' && settings.heightCm && bmi(kg, settings.heightCm) < 18.5) {
-      found.goalWeight = 'That is underweight for your height. Please choose a higher weight, or ask a doctor.'
+      found.goalWeight = tr('That is underweight for your height. Please choose a higher weight, or ask a doctor.', 'Ez a magasságodhoz képest sovány. Válassz magasabb súlyt, vagy kérdezz meg egy orvost.')
     }
-    if (!weeklyRateKg) found.rate = 'Enter 0.1 to 1 kg.'
+    if (!weeklyRateKg) found.rate = tr('Enter 0.1 to 1 kg.', '0,1 és 1 kg közötti szám.')
     setErrors(found)
     if (!kg || !weeklyRateKg || Object.keys(found).length > 0) return false
     await saveSettings({ goal, goalWeightKg: kg, weeklyRateKg })
@@ -96,18 +98,18 @@ export function GoalSheet({ body, onClose }: { body: Body; onClose: () => void }
   }
 
   return (
-    <FormSheet title="Your goal" draft={[goal, goalWeight, rate]} onSave={save} onClose={onClose}>
+    <FormSheet title={tr('Your goal', 'Célod')} draft={[goal, goalWeight, rate]} onSave={save} onClose={onClose}>
       <ChoiceField
-        label="I want to" value={goal} onChange={setGoal}
-        options={[{ value: 'lose', label: 'Lose weight' }, { value: 'maintain', label: 'Keep it' }, { value: 'gain', label: 'Gain weight' }]}
+        label={tr('I want to', 'Szeretnék')} value={goal} onChange={setGoal}
+        options={[{ value: 'lose', label: tr('Lose weight', 'Fogyni') }, { value: 'maintain', label: tr('Keep it', 'Tartani a súlyom') }, { value: 'gain', label: tr('Gain weight', 'Hízni') }]}
       />
       {goal !== 'maintain' && (
         <div className="form-grid">
-          <TextField label="Goal weight" unit="kg" numeric value={goalWeight} onChange={setGoalWeight} error={errors.goalWeight} />
-          <TextField label="Per week" unit="kg" numeric value={rate} onChange={setRate} error={errors.rate} />
+          <TextField label={tr('Goal weight', 'Célsúly')} unit="kg" numeric value={goalWeight} onChange={setGoalWeight} error={errors.goalWeight} />
+          <TextField label={tr('Per week', 'Hetente')} unit="kg" numeric value={rate} onChange={setRate} error={errors.rate} />
         </div>
       )}
-      {fast && goal !== 'maintain' && <p className="small over">That’s fast for your weight. A slower rate is easier to keep up and protects muscle.</p>}
+      {fast && goal !== 'maintain' && <p className="small over">{tr('That’s fast for your weight. A slower rate is easier to keep up and protects muscle.', 'Ez a súlyodhoz képest gyors. A lassabb tempót könnyebb tartani, és az izmokat is kíméli.')}</p>}
     </FormSheet>
   )
 }
@@ -127,7 +129,7 @@ export function TargetSheet({ body, onClose }: { body: Body; onClose: () => void
     }
     const value = inRange(kcal, minimum, 6000)
     if (value === null) {
-      setError(`Enter ${formatKcal(minimum)} to 6,000 kcal.`)
+      setError(tr(`Enter ${formatKcal(minimum)} to ${formatKcal(6000)} kcal.`, `${formatKcal(minimum)} és ${formatKcal(6000)} kcal közötti szám.`))
       return false
     }
     // Without a profile, "own" isn't a choice yet, so a later profile can take over.
@@ -136,14 +138,14 @@ export function TargetSheet({ body, onClose }: { body: Body; onClose: () => void
   }
 
   return (
-    <FormSheet title="Daily food target" detail="Before adding sport" draft={[own, kcal]} onSave={save} onClose={onClose}>
+    <FormSheet title={tr('Daily food target', 'Napi ételcél')} detail={tr('Before adding sport', 'Sport nélkül')} draft={[own, kcal]} onSave={save} onClose={onClose}>
       {canCalculate ? (
         <ChoiceField
-          label="Use" value={own ? 'own' : 'calculated'} onChange={(value) => setOwn(value === 'own')}
-          options={[{ value: 'calculated', label: 'Calculated' }, { value: 'own', label: 'My own number' }]}
+          label={tr('Use', 'Melyiket használod')} value={own ? 'own' : 'calculated'} onChange={(value) => setOwn(value === 'own')}
+          options={[{ value: 'calculated', label: tr('Calculated', 'Számított') }, { value: 'own', label: tr('My own number', 'Saját szám') }]}
         />
-      ) : <p className="muted">Fill in your profile and the app calculates this for you.</p>}
-      {own && <TextField label="Calories per day" unit="kcal" numeric value={kcal} onChange={setKcal} error={error} />}
+      ) : <p className="muted">{tr('Fill in your profile and the app calculates this for you.', 'Töltsd ki a profilod, és az alkalmazás kiszámolja.')}</p>}
+      {own && <TextField label={tr('Calories per day', 'Napi kalória')} unit="kcal" numeric value={kcal} onChange={setKcal} error={error} />}
     </FormSheet>
   )
 }
@@ -157,8 +159,8 @@ export function WeightSheet({ body, onClose }: { body: Body; onClose: () => void
   async function save() {
     const value = inRange(kg, 30, 300)
     const found: Errors = {}
-    if (!value) found.kg = 'Enter 30 to 300 kg.'
-    if (!date || date > today) found.date = 'Choose today or earlier.'
+    if (!value) found.kg = tr('Enter 30 to 300 kg.', '30 és 300 kg közötti szám.')
+    if (!date || date > today) found.date = tr('Choose today or earlier.', 'Válaszd a mai vagy egy korábbi napot.')
     setErrors(found)
     if (!value || found.date) return false
     await saveWeight({ date, kg: value })
@@ -166,20 +168,20 @@ export function WeightSheet({ body, onClose }: { body: Body; onClose: () => void
   }
 
   return (
-    <FormSheet title="Log weight" detail="Once a week, in the morning, works well" draft={[date, kg]} onSave={save} onClose={onClose}>
+    <FormSheet title={tr('Log weight', 'Testsúly naplózása')} detail={tr('Once a week, in the morning, works well', 'Hetente egyszer, reggel a legjobb')} draft={[date, kg]} onSave={save} onClose={onClose}>
       <div className="form-grid">
-        <TextField label="Weight" unit="kg" numeric value={kg} onChange={setKg} error={errors.kg} />
-        <TextField label="Date" date={{ max: today }} value={date} onChange={setDate} error={errors.date} />
+        <TextField label={tr('Weight', 'Testsúly')} unit="kg" numeric value={kg} onChange={setKg} error={errors.kg} />
+        <TextField label={tr('Date', 'Dátum')} date={{ max: today }} value={date} onChange={setDate} error={errors.date} />
       </div>
       {body.weights.length > 0 && (
         <ul className="entries">
           {body.weights.slice(-5).reverse().map((weight) => (
             <li key={weight.date}>
               <span>{longDate(weight.date, today)}</span>
-              <span>{weight.kg} kg</span>
+              <span>{formatNumber(weight.kg)} kg</span>
               <button
-                type="button" className="remove" aria-label={`Remove ${weight.kg} kg on ${longDate(weight.date, today)}`}
-                onClick={() => removeWeight(weight.date).catch(() => showToast("Couldn't remove it. Try again."))}
+                type="button" className="remove" aria-label={tr(`Remove ${weight.kg} kg on ${longDate(weight.date, today)}`, `${longDate(weight.date, today)}, ${formatNumber(weight.kg)} kg eltávolítása`)}
+                onClick={() => removeWeight(weight.date).catch(() => showToast(REMOVE_FAILED))}
               >×</button>
             </li>
           ))}

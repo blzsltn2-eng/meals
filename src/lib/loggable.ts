@@ -1,4 +1,6 @@
 import type { Food, ItemKind, Meal, Recipe } from '../db/db'
+import { formatNumber } from './format'
+import { compareNames, tr } from './language'
 import { scaleTotals, totalsForGrams, type Totals } from './nutrition'
 import { portionIngredients, recipePortion } from './recipe'
 
@@ -50,12 +52,12 @@ export const totalsFor = (item: Loggable, amount: number): Totals => scaleTotals
 
 export function amountLabel(kind: ItemKind, amount: number): string {
   const number = Number(amount.toFixed(1))
-  if (kind === 'food') return `${number} g`
-  return `${number} ${number <= 1 ? 'portion' : 'portions'}`
+  if (kind === 'food') return `${formatNumber(number)} g`
+  return `${formatNumber(number)} ${tr(number <= 1 ? 'portion' : 'portions', 'adag')}`
 }
 
-/** The number back out of an amount label: "1.5 portions" -> 1.5. Log entries only keep the label. */
-export const amountFromLabel = (label: string) => Number.parseFloat(label)
+/** The number back out of an amount label in either language: "1.5 portions" or "1,5 adag" -> 1.5. Log entries only keep the label. */
+export const amountFromLabel = (label: string) => Number.parseFloat(label.replace(',', '.'))
 
 /**
  * Picks the quick-add buttons of one meal: what you log most often for that meal,
@@ -71,7 +73,7 @@ export function pickQuickAdd(
   }
   const useCount = (item: Loggable) => uses.get(`${item.kind}:${item.id}`) ?? 0
 
-  const often = items.filter((item) => useCount(item) > 0).sort((a, b) => useCount(b) - useCount(a) || a.name.localeCompare(b.name))
+  const often = items.filter((item) => useCount(item) > 0).sort((a, b) => useCount(b) - useCount(a) || compareNames(a.name, b.name))
   const suitable = items.filter((item) => item.suits.includes(meal)).sort((a, b) => Number(b.portionsLeft > 0) - Number(a.portionsLeft > 0))
   const rest = basics.flatMap((id) => items.filter((item) => item.id === id))
   return [...new Set([...often, ...suitable, ...rest])].slice(0, count)

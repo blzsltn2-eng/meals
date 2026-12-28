@@ -1,9 +1,10 @@
 import { useState } from 'react'
 import type { PlannedSport, Workout } from '../db/db'
 import type { DayData } from '../db/today'
-import { fromDayKey } from '../lib/dates'
+import { showDate } from '../lib/dates'
 import { sportCredit } from '../lib/energy'
 import { formatKcal } from '../lib/format'
+import { tr } from '../lib/language'
 import { formatMinutes } from '../lib/sport'
 import { WorkoutSheet } from './SportSheets'
 
@@ -17,7 +18,7 @@ export function SportCard({ day, dayKey, todayKey }: { day: DayData; dayKey: str
     <section className="card">
       <div className="split">
         <h2>Sport</h2>
-        {!isFuture && day.activities.length > 0 && <button className="text-button" onClick={() => setOpen({})}>Log workout</button>}
+        {!isFuture && day.activities.length > 0 && <button className="text-button" onClick={() => setOpen({})}>{tr('Log workout', 'Edzés naplózása')}</button>}
       </div>
       {day.workouts.map((workout) => (
         <button key={workout.id} className="line" onClick={() => setOpen({ workout })}>
@@ -28,14 +29,17 @@ export function SportCard({ day, dayKey, todayKey }: { day: DayData; dayKey: str
       {day.plannedSport.map((planned) => (
         <button key={planned.id} className="line" disabled={isFuture} onClick={() => setOpen({ planned })}>
           <span>{planned.name}</span>
-          <span className="muted">{formatMinutes(planned.minutes)} planned</span>
+          <span className="muted">{formatMinutes(planned.minutes)} {tr('planned', 'tervezve')}</span>
         </button>
       ))}
       {day.workouts.length + day.plannedSport.length === 0 && (
         <p className="muted">
           {next
-            ? `Next: ${next.name.toLocaleLowerCase()} on ${fromDayKey(next.date).toLocaleDateString('en-GB', { weekday: 'long' })}, ${formatMinutes(next.minutes)}`
-            : 'Nothing planned'}
+            ? tr(
+              `Next: ${next.name.toLocaleLowerCase()} on ${showDate(next.date, { weekday: 'long' })}, ${formatMinutes(next.minutes)}`,
+              `Következő: ${showDate(next.date, { weekday: 'long' })}, ${next.name.toLocaleLowerCase()}, ${formatMinutes(next.minutes)}`,
+            )
+            : tr('Nothing planned', 'Nincs tervezve semmi')}
         </p>
       )}
       {open && (

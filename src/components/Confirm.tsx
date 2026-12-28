@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Sheet } from './Sheet'
+import { tr } from '../lib/language'
 
 interface Question {
   title: string
@@ -26,10 +27,10 @@ export function askConfirm(question: Omit<Question, 'answer'>): Promise<boolean>
 }
 
 export const confirmDiscard = () =>
-  askConfirm({ title: 'Close without saving?', detail: "What you typed won't be kept.", yes: 'Discard', no: 'Keep editing' })
+  askConfirm({ title: tr('Close without saving?', 'Bezárod mentés nélkül?'), detail: tr("What you typed won't be kept.", 'Amit beírtál, elveszik.'), yes: tr('Discard', 'Elvetés'), no: tr('Keep editing', 'Folytatom') })
 
 export const confirmDelete = (name: string) =>
-  askConfirm({ title: `Delete ${name}?`, detail: "This can't be undone.", yes: 'Delete', no: 'Keep it' })
+  askConfirm({ title: tr(`Delete ${name}?`, `Törlöd ezt: ${name}?`), detail: tr("This can't be undone.", 'Ezt nem lehet visszavonni.'), yes: tr('Delete', 'Törlés'), no: tr('Keep it', 'Megtartom') })
 
 /** Placed once, in App. */
 export function ConfirmHost() {

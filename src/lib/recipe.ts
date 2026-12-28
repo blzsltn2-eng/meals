@@ -1,3 +1,4 @@
+import { tr } from './language'
 import { addTotals, scaleTotals, totalsForGrams, type Nutrients, type Totals } from './nutrition'
 
 interface Ingredient {
@@ -15,7 +16,7 @@ export function portionIngredients(
   return recipe.ingredients.map(({ foodId, grams }) => {
     const food = foods.get(foodId)
     const share = grams / recipe.portions
-    return { name: food?.name ?? 'Deleted food', grams: share, totals: totalsForGrams(food?.per100g ?? ALL_UNKNOWN, share) }
+    return { name: food?.name ?? tr('Deleted food', 'Törölt étel'), grams: share, totals: totalsForGrams(food?.per100g ?? ALL_UNKNOWN, share) }
   })
 }
 

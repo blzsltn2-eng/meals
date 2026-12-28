@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { addDays, startOfWeek } from '../lib/dates'
 import { dayStatus, sportCredit, weekBudget, type DayStatus } from '../lib/energy'
+import { tr } from '../lib/language'
 import { fromFood, fromRecipe, type Loggable } from '../lib/loggable'
 import { addTotals, type Totals } from '../lib/nutrition'
 import { findStreaks, type Streak } from '../lib/streak'
@@ -9,7 +10,7 @@ import { db, type Activity, type Food, type LogEntry, type Meal, type PlannedSpo
 import { viewPlanned, type PlannedView } from './plan'
 import { usualFoods, usualSince } from './usual'
 
-const WEEKDAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+const WEEKDAYS = tr(['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'], ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'])
 
 export interface DayData {
   /** The daily target, before sport. */

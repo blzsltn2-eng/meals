@@ -1,5 +1,6 @@
 import { checkShopping, type PlanData } from '../db/plan'
 import { addDays } from '../lib/dates'
+import { tr } from '../lib/language'
 import { formatWeight, shoppingList } from '../lib/shopping'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
@@ -22,17 +23,20 @@ export function ShoppingSheet({ plan, monday, title, today, onClose }: Props) {
     const text = lines.filter((line) => !line.done).map((line) => `${line.name}: ${formatWeight(line.grams)}`).join('\n')
     try {
       await navigator.clipboard.writeText(text)
-      showToast('List copied.')
+      showToast(tr('List copied.', 'Lista kimásolva.'))
     } catch {
-      showToast("Couldn't copy the list.")
+      showToast(tr("Couldn't copy the list.", 'Nem sikerült kimásolni a listát.'))
     }
   }
 
   return (
-    <Sheet title={title} detail={lines.length > 0 ? `${lines.filter((line) => !line.done).length} of ${lines.length} left to buy` : undefined} onClose={onClose}>
-      {lines.length === 0 ? <p>Nothing to buy. The list fills up when you plan meals for this week.</p> : (
+    <Sheet title={title} detail={lines.length > 0 ? tr(
+        `${lines.filter((line) => !line.done).length} of ${lines.length} left to buy`,
+        `Még ${lines.filter((line) => !line.done).length} van hátra ennyiből: ${lines.length}`,
+      ) : undefined} onClose={onClose}>
+      {lines.length === 0 ? <p>{tr('Nothing to buy. The list fills up when you plan meals for this week.', 'Nincs mit venni. A lista akkor telik meg, ha étkezéseket tervezel erre a hétre.')}</p> : (
         <>
-          <p className="small muted">Cooked portions are used first, and the rest is for full recipes. Foods marked “always at home” are left out.</p>
+          <p className="small muted">{tr('Cooked portions are used first, and the rest is for full recipes. Foods marked “always at home” are left out.', 'Először a kész adagok fogynak el, a többi teljes receptekhez kell. Ami „mindig van otthon”, az kimarad.')}</p>
           <div>
             {categories.map((category) => (
               <section key={category} className="shopping" aria-label={category}>
@@ -41,7 +45,7 @@ export function ShoppingSheet({ plan, monday, title, today, onClose }: Props) {
                   <label key={line.id}>
                     <input
                       type="checkbox" checked={line.done}
-                      onChange={() => checkShopping(line.id, line.done ? null : line.grams).catch(() => showToast("Couldn't save the tick."))}
+                      onChange={() => checkShopping(line.id, line.done ? null : line.grams).catch(() => showToast(tr("Couldn't save the tick.", 'Nem sikerült menteni a pipát.')))}
                     />
                     <span>{line.name}</span>
                     <span className="muted">{formatWeight(line.grams)}</span>
@@ -53,8 +57,8 @@ export function ShoppingSheet({ plan, monday, title, today, onClose }: Props) {
         </>
       )}
       <div className="actions">
-        <button className="btn neutral" onClick={onClose}>Close</button>
-        <button className="btn primary" disabled={lines.every((line) => line.done)} onClick={copy}>Copy list</button>
+        <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button>
+        <button className="btn primary" disabled={lines.every((line) => line.done)} onClick={copy}>{tr('Copy list', 'Lista másolása')}</button>
       </div>
     </Sheet>
   )

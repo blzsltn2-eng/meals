@@ -1,4 +1,6 @@
+import { formatNumber } from './format'
 import { toBuy } from './homemade'
+import { compareNames, tr } from './language'
 import type { Food, PlannedMeal, Recipe } from '../db/db'
 
 export interface ShoppingLine {
@@ -38,13 +40,13 @@ export function shoppingList(
   return [...grams]
     .map(([foodId, amount]) => ({
       foodId, grams: amount,
-      name: foods.get(foodId)?.name ?? 'Deleted food',
-      category: foods.get(foodId)?.category || 'Other',
+      name: foods.get(foodId)?.name ?? tr('Deleted food', 'Törölt étel'),
+      category: foods.get(foodId)?.category || tr('Other', 'Egyéb'),
     }))
-    .sort((a, b) => a.category.localeCompare(b.category) || a.name.localeCompare(b.name))
+    .sort((a, b) => compareNames(a.category, b.category) || compareNames(a.name, b.name))
 }
 
 /** 350 -> "350 g", 1250 -> "1.25 kg" */
 export function formatWeight(grams: number): string {
-  return grams >= 1000 ? `${Number((grams / 1000).toFixed(2))} kg` : `${Math.ceil(grams)} g`
+  return grams >= 1000 ? `${formatNumber(grams / 1000)} kg` : `${Math.ceil(grams)} g`
 }

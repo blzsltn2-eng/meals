@@ -10,14 +10,15 @@ import { useDay, type DayData } from '../db/today'
 import { dayName, longDate } from '../lib/dates'
 import { macroTargets } from '../lib/energy'
 import { formatKcal } from '../lib/format'
+import { capital, tr } from '../lib/language'
 import { addTotals, formatAmount, formatSaltOfLimit } from '../lib/nutrition'
 import { MEALS } from '../meals'
 import { useTodayKey } from '../useTodayKey'
 
 const MACROS = [
-  { key: 'protein', label: 'Protein' },
-  { key: 'carbs', label: 'Carbs' },
-  { key: 'fat', label: 'Fat' },
+  { key: 'protein', label: tr('Protein', 'Fehérje') },
+  { key: 'carbs', label: tr('Carbs', 'Szénhidrát') },
+  { key: 'fat', label: tr('Fat', 'Zsír') },
 ] as const
 
 type Open =
@@ -39,14 +40,17 @@ export function TodayPage() {
     <>
       <header className="day-header">
         <p className="muted">{longDate(dayKey, todayKey)}</p>
-        <button className="text-button" onClick={() => setOpen({ sheet: 'backup' })}>Backup</button>
+        <button className="text-button" onClick={() => setOpen({ sheet: 'backup' })}>{tr('Backup', 'Biztonsági mentés')}</button>
         <div className="day-title">
           <h1 aria-live="polite">{dayName(dayKey, todayKey)}</h1>
           {/* Only beside "Today": it's about now, and longer names like "Wednesday" need the room. */}
           {dayKey === todayKey && today && today.streak.count > 0 && (
             <span
               className={today.streak.hasToday ? 'streak' : 'streak waiting'} role="img"
-              aria-label={`${today.streak.count} days logged in a row${today.streak.hasToday ? '' : '. Log something today to keep it going'}`}
+              aria-label={tr(
+                `${today.streak.count} days logged in a row${today.streak.hasToday ? '' : '. Log something today to keep it going'}`,
+                `${today.streak.count} napja naplózol megszakítás nélkül${today.streak.hasToday ? '' : '. Naplózz ma is valamit, hogy folytatódjon'}`,
+              )}
             >
               <Flame>{today.streak.count}</Flame>
             </span>
@@ -71,8 +75,8 @@ export function TodayPage() {
                 <span>
                   <span className="marked-title">{label}</span>
                   <span className="muted">
-                    {names.join(', ') || (planned.length === 0 && 'Nothing logged yet')}
-                    {planned.length > 0 && `${names.length ? ' · ' : ''}Planned: ${planned.map((item) => item.loggable.name).join(', ')}`}
+                    {names.join(', ') || (planned.length === 0 && tr('Nothing logged yet', 'Még nincs naplózva semmi'))}
+                    {planned.length > 0 && `${names.length ? ' · ' : ''}${tr('Planned:', 'Tervezve:')} ${planned.map((item) => item.loggable.name).join(', ')}`}
                   </span>
                 </span>
                 {entries.length > 0 && <span className="row-value">{formatAmount(addTotals(entries.map((entry) => entry.totals)).kcal, 'kcal')}</span>}
@@ -104,7 +108,7 @@ function Summary({ today, dayKey, onPickDay }: { today: DayData; dayKey: string;
 
   return (
     <>
-      <section className="card hero" aria-label="Calories and nutrients">
+      <section className="card hero" aria-label={tr('Calories and nutrients', 'Kalória és tápanyagok')}>
         <div className="hero-main">
           <CalorieRing
             eaten={eaten.kcal.known} target={budget}
@@ -122,16 +126,16 @@ function Summary({ today, dayKey, onPickDay }: { today: DayData; dayKey: string;
         </div>
         <div className="hero-foot">
           <p className={eaten.salt.known > today.saltLimit ? 'over' : undefined}>
-            {formatSaltOfLimit(eaten.salt, today.saltLimit).replace('salt', 'Salt')}
+            {capital(formatSaltOfLimit(eaten.salt, today.saltLimit))}
           </p>
-          <p className="muted">{formatAmount(eaten.kcal, '').trim()} of {formatKcal(budget)} kcal eaten</p>
+          <p className="muted">{formatAmount(eaten.kcal, '').trim()} {tr('of', '/')} {formatKcal(budget)} kcal{tr(' eaten', '')}</p>
         </div>
       </section>
 
       <section className="card">
         <div className="split">
-          <h2>{today.isThisWeek ? 'This week' : 'Week'}</h2>
-          <p className="muted big">{formatKcal(Math.abs(today.weekLeft))} kcal {today.weekLeft < 0 ? 'over' : 'left'}</p>
+          <h2>{today.isThisWeek ? tr('This week', 'Ez a hét') : tr('Week', 'Hét')}</h2>
+          <p className="muted big">{formatKcal(Math.abs(today.weekLeft))} kcal {today.weekLeft < 0 ? tr('over', 'túllépés') : tr('left', 'maradt')}</p>
         </div>
         <ol className="week">
           {today.week.map((day) => (
@@ -139,7 +143,7 @@ function Summary({ today, dayKey, onPickDay }: { today: DayData; dayKey: string;
               <button aria-current={day.date === dayKey ? 'date' : undefined} onClick={() => onPickDay(day.date)}>
                 <i style={{ height: `${Math.max(6, (day.kcal / tallest) * 43)}px` }} />
                 {day.label}
-                <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? ': nothing logged' : `: ${formatKcal(day.kcal)} kcal`}</span>
+                <span className="sr-only">{day.status === 'future' ? '' : day.status === 'not-logged' ? `: ${tr('nothing logged', 'nincs naplózva')}` : `: ${formatKcal(day.kcal)} kcal`}</span>
               </button>
             </li>
           ))}

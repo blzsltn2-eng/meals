@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { ChoiceField } from '../components/ChoiceField'
 import { NumberField } from '../components/NumberField'
 import { GoalSheet, ProfileSheet, TargetSheet, WeightSheet } from '../components/ProfileSheets'
 import { Row } from '../components/Row'
@@ -9,7 +10,8 @@ import { saveSettings } from '../db/settings'
 import { useActivities, useRecentWorkouts } from '../db/sport'
 import { addDays, dayName, longDate, toDayKey } from '../lib/dates'
 import { sportCredit } from '../lib/energy'
-import { formatKcal } from '../lib/format'
+import { formatKcal, formatNumber } from '../lib/format'
+import { language, switchLanguage, tr } from '../lib/language'
 import { estimatePerHour, FALLBACK_KG, formatMinutes } from '../lib/sport'
 import { useRoute } from '../useRoute'
 
@@ -18,10 +20,10 @@ export function SportPage() {
   const body = useBody()
   return (
     <>
-      <h1>{onProgress ? 'Progress' : 'Sport'}</h1>
-      <nav className="choices" aria-label="Sport sections">
-        <a className="btn pill" href="#/sport" aria-current={onProgress ? undefined : 'page'}>Activities</a>
-        <a className="btn pill" href="#/sport/progress" aria-current={onProgress ? 'page' : undefined}>Progress</a>
+      <h1>{onProgress ? tr('Progress', 'Haladás') : 'Sport'}</h1>
+      <nav className="choices" aria-label={tr('Sport sections', 'Sport részei')}>
+        <a className="btn pill" href="#/sport" aria-current={onProgress ? undefined : 'page'}>{tr('Activities', 'Sportok')}</a>
+        <a className="btn pill" href="#/sport/progress" aria-current={onProgress ? 'page' : undefined}>{tr('Progress', 'Haladás')}</a>
       </nav>
       {body && (onProgress ? <Progress body={body} /> : <Activities body={body} />)}
     </>
@@ -41,38 +43,39 @@ function Activities({ body }: { body: Body }) {
   return (
     <>
       <p className="label">
-        Estimates for planning, at {weightKg ?? FALLBACK_KG} kg{weightKg === null && ' (add your weight under Progress)'}
+        {tr('Estimates for planning, at', 'Becslések a tervezéshez, testsúly:')} {formatNumber(weightKg ?? FALLBACK_KG)} kg
+        {weightKg === null && ` ${tr('(add your weight under Progress)', '(add meg a sajátod a Haladás alatt)')}`}
       </p>
       {activities.map((activity) => {
         const kcal = estimatePerHour(activity, weightKg)
         return (
           <Row
-            key={activity.id} title={activity.name} detail={['1 hr', activity.detail].filter(Boolean).join(', ')}
+            key={activity.id} title={activity.name} detail={[formatMinutes(60), activity.detail].filter(Boolean).join(', ')}
             value={kcal === null ? '–' : `≈ ${formatKcal(kcal)} kcal`} onClick={() => setOpen({ kind: 'activity', id: activity.id })}
           />
         )
       })}
-      <button className="btn soft accent" onClick={() => setOpen({ kind: 'activity' })}>+ Add activity</button>
+      <button className="btn soft accent" onClick={() => setOpen({ kind: 'activity' })}>{tr('+ Add activity', '+ Új sport')}</button>
 
-      <p className="label">After a workout</p>
+      <p className="label">{tr('After a workout', 'Edzés után')}</p>
       {workouts.map((workout) => (
         <Row
           key={workout.id} title={workout.name} accent
           detail={[
-            ['Today', 'Yesterday'].includes(dayName(workout.date, today)) ? dayName(workout.date, today) : longDate(workout.date, today),
+            workout.date >= addDays(today, -1) ? dayName(workout.date, today) : longDate(workout.date, today),
             workout.minutes && formatMinutes(workout.minutes),
-            `${formatKcal(workout.activeKcal)} kcal on your watch`,
+            `${formatKcal(workout.activeKcal)} kcal ${tr('on your watch', 'az órádon')}`,
           ].filter(Boolean).join(' · ')}
           value={`+${formatKcal(sportCredit(workout.activeKcal, workout.percent))} kcal`}
           onClick={() => setOpen({ kind: 'workout', id: workout.id })}
         />
       ))}
-      <button className="btn soft accent" disabled={activities.length === 0} onClick={() => setOpen({ kind: 'workout' })}>Log workout</button>
+      <button className="btn soft accent" disabled={activities.length === 0} onClick={() => setOpen({ kind: 'workout' })}>{tr('Log workout', 'Edzés naplózása')}</button>
       <NumberField
-        label="Counts towards food" hint="Share of your watch’s calories" unit="%" min={0} max={100} wholeNumber
+        label={tr('Counts towards food', 'Ennyi számít bele az ételbe')} hint={tr('Share of your watch’s calories', 'Az órád által mért kalória része')} unit="%" min={0} max={100} wholeNumber
         value={settings.sportPercent} onSave={(sportPercent) => saveSettings({ sportPercent })}
       />
-      <p className="small muted">Watches often overestimate, so half is a careful start. A change applies to workouts you log from now on.</p>
+      <p className="small muted">{tr('Watches often overestimate, so half is a careful start. A change applies to workouts you log from now on.', 'Az órák gyakran túlbecsülnek, ezért a fele óvatos kezdés. A módosítás az ezután naplózott edzésekre vonatkozik.')}</p>
 
       {open?.kind === 'activity' && (
         <ActivitySheet activity={activities.find((item) => item.id === open.id)} weightKg={weightKg} onClose={close} />
@@ -98,43 +101,49 @@ function Progress({ body }: { body: Body }) {
   const shown = recent.length >= 2 ? recent : weights
 
   const goalDetail = target.goalReached
-    ? 'Reached! Your target now keeps this weight'
-    : goal === 'maintain' ? 'Keep my weight' : `${settings.weeklyRateKg} kg per week`
+    ? tr('Reached! Your target now keeps this weight', 'Elérted! A célod most a súlyod megtartása')
+    : goal === 'maintain' ? tr('Keep my weight', 'Súlytartás') : `${formatNumber(settings.weeklyRateKg)} kg ${tr('per week', 'hetente')}`
   const targetDetail = {
-    calculated: target.raisedToMinimum ? 'Raised to the safe minimum, so progress will be slower' : 'Before adding sport',
-    own: 'Your own number, before adding sport',
-    'no-profile': 'Typed in by hand. Fill in your profile to calculate it',
+    calculated: target.raisedToMinimum ? tr('Raised to the safe minimum, so progress will be slower', 'A biztonságos minimumra emelve, ezért lassabb lesz a haladás') : tr('Before adding sport', 'Sport nélkül'),
+    own: tr('Your own number, before adding sport', 'Saját szám, sport nélkül'),
+    'no-profile': tr('Typed in by hand. Fill in your profile to calculate it', 'Kézzel megadva. A számításhoz töltsd ki a profilod'),
   }[target.source]
 
   return (
     <>
-      <p className="label">Your profile</p>
+      <p className="label">{tr('Your profile', 'Profilod')}</p>
       <Row
-        title="Age · Sex" detail="Used for the estimate" onClick={() => setOpen('profile')}
-        value={sex && birthYear ? `${new Date().getFullYear() - birthYear} · ${sex === 'male' ? 'Male' : 'Female'}` : 'Add'}
+        title={tr('Age · Sex', 'Kor · Nem')} detail={tr('Used for the estimate', 'A becsléshez kell')} onClick={() => setOpen('profile')}
+        value={sex && birthYear ? `${new Date().getFullYear() - birthYear} · ${sex === 'male' ? tr('Male', 'Férfi') : tr('Female', 'Nő')}` : tr('Add', 'Megadás')}
       />
       <Row
-        title="Height · Weight" detail="Update weight weekly" onClick={() => setOpen('profile')}
-        value={heightCm || weightKg ? [heightCm && `${heightCm} cm`, weightKg && `${weightKg} kg`].filter(Boolean).join(' · ') : 'Add'}
+        title={tr('Height · Weight', 'Magasság · Testsúly')} detail={tr('Update weight weekly', 'A súlyt hetente frissítsd')} onClick={() => setOpen('profile')}
+        value={heightCm || weightKg ? [heightCm && `${heightCm} cm`, weightKg && `${formatNumber(weightKg)} kg`].filter(Boolean).join(' · ') : tr('Add', 'Megadás')}
       />
-      <Row title="Goal" detail={goalDetail} value={goalWeightKg ? `${goalWeightKg} kg` : 'Change'} onClick={() => setOpen('goal')} />
+      <Row title={tr('Goal', 'Cél')} detail={goalDetail} value={goalWeightKg ? `${formatNumber(goalWeightKg)} kg` : tr('Change', 'Módosítás')} onClick={() => setOpen('goal')} />
       <Row
-        title="Daily burn without sport" detail="Estimate"
+        title={tr('Daily burn without sport', 'Napi felhasználás sport nélkül')} detail={tr('Estimate', 'Becslés')}
         value={target.maintenanceKcal ? `≈ ${formatKcal(target.maintenanceKcal)} kcal` : '–'}
       />
       <Row
-        title="Daily food target" detail={targetDetail} accent onClick={() => setOpen('target')}
+        title={tr('Daily food target', 'Napi ételcél')} detail={targetDetail} accent onClick={() => setOpen('target')}
         value={`${target.source === 'calculated' ? '≈ ' : ''}${formatKcal(target.kcal)} kcal`}
       />
       <NumberField
-        label="Salt limit" hint="Per day" unit="g" min={0.5} max={20}
+        label={tr('Salt limit', 'Sókorlát')} hint={tr('Per day', 'Naponta')} unit="g" min={0.5} max={20}
         value={settings.saltLimitG} onSave={(saltLimitG) => saveSettings({ saltLimitG })}
       />
 
-      <p className="label">{shown === recent ? 'Weight, last 12 weeks' : 'Weight'}</p>
-      {shown.length >= 2 ? <WeightChart weights={shown} /> : <p className="card muted">Your chart starts with your second weight.</p>}
-      <button className="btn soft accent" onClick={() => setOpen('weight')}>Log weight</button>
-      <p className="small muted">Estimates for healthy adults (Mifflin-St Jeor formula), not medical advice.</p>
+      <p className="label">{shown === recent ? tr('Weight, last 12 weeks', 'Testsúly, utolsó 12 hét') : tr('Weight', 'Testsúly')}</p>
+      {shown.length >= 2 ? <WeightChart weights={shown} /> : <p className="card muted">{tr('Your chart starts with your second weight.', 'A grafikon a második súlyméréssel indul.')}</p>}
+      <button className="btn soft accent" onClick={() => setOpen('weight')}>{tr('Log weight', 'Testsúly naplózása')}</button>
+      <p className="small muted">{tr('Estimates for healthy adults (Mifflin-St Jeor formula), not medical advice.', 'Becslések egészséges felnőtteknek (Mifflin–St Jeor-képlet), nem orvosi tanács.')}</p>
+
+      {/* Both names in their own language, so you can always find the way back. */}
+      <ChoiceField
+        label="Nyelv / Language" value={language} onChange={(to) => { if (to !== language) switchLanguage(to) }}
+        options={[{ value: 'hu', label: 'Magyar' }, { value: 'en', label: 'English' }]}
+      />
 
       {open === 'profile' && <ProfileSheet body={body} onClose={close} />}
       {open === 'goal' && <GoalSheet body={body} onClose={close} />}

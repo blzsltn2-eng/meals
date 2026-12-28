@@ -1,5 +1,6 @@
 import { formatKcal } from '../lib/format'
 import type { MacroTargets } from '../lib/energy'
+import { tr } from '../lib/language'
 
 const RADIUS = 63
 const LENGTH = 2 * Math.PI * RADIUS
@@ -44,7 +45,7 @@ export function CalorieRing({ eaten, target, macros }: Props) {
       </svg>
       <p>
         <strong>{formatKcal(Math.abs(left))}</strong>
-        <span className="small muted">{left < 0 ? 'kcal over' : 'kcal left'}</span>
+        <span className="small muted">{left < 0 ? tr('kcal over', 'kcal túllépés') : tr('kcal left', 'kcal maradt')}</span>
       </p>
     </div>
   )

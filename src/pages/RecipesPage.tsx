@@ -8,7 +8,9 @@ import { ScanSheet, type Scanned } from '../components/ScanSheet'
 import { showToast } from '../components/Toast'
 import type { Food, Recipe } from '../db/db'
 import { useKitchen } from '../db/kitchen'
+import { formatNumber } from '../lib/format'
 import type { FoodDraft, RecipeDraft } from '../lib/forms'
+import { tr } from '../lib/language'
 import { formatAmount, formatSalt, totalsForGrams } from '../lib/nutrition'
 import { recipePortion } from '../lib/recipe'
 import { arrangeRecipes, categoriesOf, type SortBy } from '../lib/recipeList'
@@ -16,8 +18,8 @@ import { useRoute } from '../useRoute'
 
 const SORTS: { id: SortBy; label: string }[] = [
   { id: 'name', label: 'A–Z' },
-  { id: 'newest', label: 'Newest' },
-  { id: 'category', label: 'Category' },
+  { id: 'newest', label: tr('Newest', 'Legújabb') },
+  { id: 'category', label: tr('Category', 'Kategória') },
 ]
 
 /** One line in the list, with its values already formatted. */
@@ -38,13 +40,13 @@ type Open =
 
 function recipeRow(recipe: Recipe, foods: Map<string, Food>): ListRow {
   const portion = recipePortion(recipe, foods)
-  const left = recipe.portionsLeft > 0 ? ` · ${recipe.portionsLeft} left` : ''
+  const left = recipe.portionsLeft > 0 ? tr(` · ${recipe.portionsLeft} left`, ` · még ${formatNumber(recipe.portionsLeft)} van`) : ''
   return {
     id: recipe.id,
     name: recipe.name,
     category: recipe.category,
     createdAt: recipe.createdAt,
-    detail: `${recipe.portions} ${recipe.portions === 1 ? 'portion' : 'portions'}${left} · ${formatSalt(portion.salt)}`,
+    detail: `${recipe.portions} ${tr(recipe.portions === 1 ? 'portion' : 'portions', 'adag')}${left} · ${formatSalt(portion.salt)}`,
     kcal: formatAmount(portion.kcal, 'kcal'),
   }
 }
@@ -56,7 +58,7 @@ function foodRow(food: Food): ListRow {
     name: food.name,
     category: food.category,
     createdAt: food.createdAt,
-    detail: `${food.source === 'ai' ? 'AI estimate · per' : food.homemade ? 'Homemade · per' : 'Per'} 100 g · ${formatSalt(salt)}`,
+    detail: `${food.source === 'ai' ? tr('AI estimate · per 100 g', 'AI becslése · 100 g') : food.homemade ? tr('Homemade · per 100 g', 'Házi · 100 g') : tr('Per 100 g', '100 g')} · ${formatSalt(salt)}`,
     kcal: formatAmount(kcal, 'kcal'),
   }
 }
@@ -68,11 +70,11 @@ export function RecipesPage() {
   const [sortBy, setSortBy] = useState<SortBy>('category')
   const [open, setOpen] = useState<Open>(null)
 
-  if (!kitchen) return <h1>Recipes</h1>
+  if (!kitchen) return <h1>{tr('Recipes', 'Receptek')}</h1>
 
   const { foods, recipes } = kitchen
   const foodList = [...foods.values()]
-  const what = onFoods ? 'foods' : 'recipes'
+  const searchLabel = onFoods ? tr('Search foods', 'Étel keresése') : tr('Search recipes', 'Recept keresése')
   const rows = onFoods ? foodList.map(foodRow) : recipes.map((recipe) => recipeRow(recipe, foods))
   const groups = arrangeRecipes(rows, search, sortBy)
 
@@ -82,16 +84,16 @@ export function RecipesPage() {
 
   return (
     <>
-      <h1>Recipes</h1>
-      <nav className="choices" aria-label="Recipe sections">
-        <a className="btn pill" href="#/recipes" aria-current={onFoods ? undefined : 'page'}>Recipes</a>
-        <a className="btn pill" href="#/recipes/foods" aria-current={onFoods ? 'page' : undefined}>Foods</a>
+      <h1>{tr('Recipes', 'Receptek')}</h1>
+      <nav className="choices" aria-label={tr('Recipe sections', 'Receptek részei')}>
+        <a className="btn pill" href="#/recipes" aria-current={onFoods ? undefined : 'page'}>{tr('Recipes', 'Receptek')}</a>
+        <a className="btn pill" href="#/recipes/foods" aria-current={onFoods ? 'page' : undefined}>{tr('Foods', 'Ételek')}</a>
       </nav>
       <input
-        className="search" type="search" placeholder={`Search ${what}`} aria-label={`Search ${what}`}
+        className="search" type="search" placeholder={searchLabel} aria-label={searchLabel}
         value={search} onChange={(event) => setSearch(event.target.value)}
       />
-      <p className="label" id="sort-label">Sort by</p>
+      <p className="label" id="sort-label">{tr('Sort by', 'Rendezés')}</p>
       <div className="choices" role="group" aria-labelledby="sort-label">
         {SORTS.map(({ id, label }) => (
           <button key={id} className="btn pill" aria-pressed={sortBy === id} onClick={() => setSortBy(id)}>{label}</button>
@@ -99,10 +101,10 @@ export function RecipesPage() {
       </div>
 
       <button className="btn soft accent" onClick={() => setOpen({ kind: onFoods ? 'food' : 'edit-recipe' })}>
-        {onFoods ? '+ New food' : '+ New recipe'}
+        {onFoods ? tr('+ New food', '+ Új étel') : tr('+ New recipe', '+ Új recept')}
       </button>
-      {!onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'ai' })}>Recipe from an AI</button>}
-      {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'scan' })}>Scan barcode</button>}
+      {!onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'ai' })}>{tr('Recipe from an AI', 'Recept AI-tól')}</button>}
+      {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'scan' })}>{tr('Scan barcode', 'Vonalkód beolvasása')}</button>}
 
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
@@ -116,10 +118,11 @@ export function RecipesPage() {
         </Fragment>
       ))}
       {groups.length === 0 && (
-        <p className="card muted">{rows.length === 0 ? `No ${what} yet.` : `No ${what} match “${search.trim()}”.`}</p>
+        <p className="card muted">{rows.length > 0 ? tr(`Nothing matches “${search.trim()}”.`, `Nincs találat erre: „${search.trim()}”.`)
+            : onFoods ? tr('No foods yet.', 'Még nincs étel.') : tr('No recipes yet.', 'Még nincs recept.')}</p>
       )}
 
-      {onFoods && <p className="small muted">Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change. Scanned foods: <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>, Open Database License.</p>}
+      {onFoods && <p className="small muted">{tr('Starter foods: U.S. Department of Agriculture, FoodData Central. Usual portions are estimates you can change. Scanned foods:', 'Alapételek: az USA mezőgazdasági minisztériuma, FoodData Central. A szokásos adagok becslések, átírhatod őket. Beolvasott ételek:')} <a href="https://world.openfoodfacts.org" target="_blank" rel="noreferrer">Open Food Facts</a>, Open Database License.</p>}
 
       {open?.kind === 'food' && (
         <FoodEditor key={open.id} food={openFood} startDraft={open.draft} scanned={open.scanned} foods={foods} categories={categoriesOf(foodList)} onClose={close} />
@@ -127,7 +130,7 @@ export function RecipesPage() {
       {open?.kind === 'scan' && (
         <ScanSheet
           foods={foods} onClose={close} onNew={(draft, scanned) => setOpen({ kind: 'food', draft, scanned })}
-          onKnown={(id) => { showToast('You already have this food.'); setOpen({ kind: 'food', id }) }}
+          onKnown={(id) => { showToast(tr('You already have this food.', 'Ez az étel már megvan.')); setOpen({ kind: 'food', id }) }}
         />
       )}
       {open?.kind === 'ai' && (

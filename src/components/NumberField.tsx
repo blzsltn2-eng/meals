@@ -1,5 +1,8 @@
 import { useId, useState } from 'react'
+import { formatNumber } from '../lib/format'
+import { tr } from '../lib/language'
 import { parseDecimal } from '../lib/numbers'
+import { SAVE_FAILED } from './messages'
 
 interface Props {
   label: string
@@ -23,20 +26,22 @@ export function NumberField({ label, hint, unit, value, min, max, wholeNumber, o
     if (draft === null) return
     const parsed = parseDecimal(draft)
     if (parsed === null || parsed < min || parsed > max || (wholeNumber && !Number.isInteger(parsed))) {
-      const kind = wholeNumber ? 'a whole number' : 'a number'
-      setMessage({ text: `Enter ${kind} from ${min} to ${max}.`, isError: true })
+      setMessage({ text: tr(
+        `Enter ${wholeNumber ? 'a whole number' : 'a number'} from ${min} to ${max}.`,
+        `Adj meg egy ${wholeNumber ? 'egész ' : ''}számot ${formatNumber(min)} és ${max} között.`,
+      ), isError: true })
       return
     }
     try {
       if (parsed !== value) {
         await onSave(parsed)
-        setMessage({ text: 'Saved', isError: false })
+        setMessage({ text: tr('Saved', 'Mentve'), isError: false })
       } else {
         setMessage(null)
       }
       setDraft(null)
     } catch {
-      setMessage({ text: "Couldn't save on this device. Try again.", isError: true })
+      setMessage({ text: SAVE_FAILED, isError: true })
     }
   }
 
@@ -53,7 +58,7 @@ export function NumberField({ label, hint, unit, value, min, max, wholeNumber, o
           type="text"
           inputMode={wholeNumber ? 'numeric' : 'decimal'}
           autoComplete="off"
-          value={draft ?? String(value)}
+          value={draft ?? formatNumber(value)}
           aria-invalid={message?.isError ?? false}
           aria-describedby={`${id}-message`}
           onChange={(event) => {

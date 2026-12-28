@@ -3,6 +3,7 @@ import type { Food } from '../db/db'
 import { deleteFood, saveFood } from '../db/kitchen'
 import { checkFood, checkHomemade, type FoodDraft, type HomemadeDraft } from '../lib/forms'
 import { contains, homemadePer100g, nutrientsAsText } from '../lib/homemade'
+import { tr } from '../lib/language'
 import { ChoiceField } from './ChoiceField'
 import { confirmDelete, confirmDiscard } from './Confirm'
 import { focusFirstError } from './focusFirstError'
@@ -11,6 +12,7 @@ import type { Scanned } from './ScanSheet'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
+import { DELETE_FAILED, SAVE_FAILED } from './messages'
 
 interface Props {
   /** Leave out to make a new food. */
@@ -46,7 +48,7 @@ export function FoodEditor({ food, startName = '', startDraft, scanned, foods, c
   const [draft, setDraft] = useState(startDraft ?? start)
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [saving, setSaving] = useState(false)
-  /** Remembered, so switching to "I buy it" and back loses nothing. */
+  /** Remembered, so switching to tr('I buy it', 'Megveszem') and back loses nothing. */
   const [lastHomemade, setLastHomemade] = useState<HomemadeDraft>({ grams: '1000', ingredients: [] })
   /** Name typed so far for a new ingredient; null while that form is closed. */
   const [newFood, setNewFood] = useState<string | null>(null)
@@ -100,7 +102,7 @@ export function FoodEditor({ food, startName = '', startDraft, scanned, foods, c
       onClose()
     } catch {
       setSaving(false)
-      showToast("Couldn't save on this device. Try again.")
+      showToast(SAVE_FAILED)
     }
   }
 
@@ -108,43 +110,43 @@ export function FoodEditor({ food, startName = '', startDraft, scanned, foods, c
     if (!food || !(await confirmDelete(food.name))) return
     try {
       const usedIn = await deleteFood(food.id)
-      if (usedIn.length > 0) showToast(`Remove it from these first: ${usedIn.join(', ')}.`)
+      if (usedIn.length > 0) showToast(`${tr('Remove it from these first:', 'Előbb vedd ki ezekből:')} ${usedIn.join(', ')}.`)
       else onClose()
     } catch {
-      showToast("Couldn't delete it. Try again.")
+      showToast(DELETE_FAILED)
     }
   }
 
   return (
     <>
-    <Sheet title={food ? 'Edit food' : 'New food'} onClose={close}>
+    <Sheet title={food ? tr('Edit food', 'Étel szerkesztése') : tr('New food', 'Új étel')} onClose={close}>
       <form className="form" noValidate onSubmit={save}>
         {scanned && (
           <p className="small over">
             {scanned.found
-              ? 'From Open Food Facts. Volunteers fill it in and recipes change, so the numbers can be off. If the label says something else, the label is right. Empty means unknown.'
-              : 'No details found for this barcode. Copy the values from the label; next time you scan it, the app will know it.'}
-            {' '}Barcode: {scanned.barcode}.
+              ? tr('From Open Food Facts. Volunteers fill it in and recipes change, so the numbers can be off. If the label says something else, the label is right. Empty means unknown.', 'Az Open Food Facts adatai. Önkéntesek töltik ki, és a termékek is változnak, ezért a számok pontatlanok lehetnek. Ha a címkén más áll, a címke a helyes. Az üres mező azt jelenti: ismeretlen.')
+              : tr('No details found for this barcode. Copy the values from the label; next time you scan it, the app will know it.', 'Ehhez a vonalkódhoz nincs adat. Másold be az értékeket a címkéről; legközelebb az alkalmazás már felismeri.')}
+            {' '}{tr('Barcode:', 'Vonalkód:')} {scanned.barcode}.
           </p>
         )}
-        <TextField label="Food" {...field('name')} />
-        <TextField label="Category" placeholder="Optional" suggestions={categories} {...field('category')} />
+        <TextField label={tr('Food', 'Étel')} {...field('name')} />
+        <TextField label={tr('Category', 'Kategória')} placeholder={tr('Optional', 'Nem kötelező')} suggestions={categories} {...field('category')} />
         <ChoiceField
-          label="Where it comes from" value={homemade ? 'homemade' : 'bought'} onChange={chooseSource}
-          options={[{ value: 'bought', label: 'I buy it' }, { value: 'homemade', label: 'I make it' }]}
+          label={tr('Where it comes from', 'Honnan van')} value={homemade ? 'homemade' : 'bought'} onChange={chooseSource}
+          options={[{ value: 'bought', label: tr('I buy it', 'Megveszem') }, { value: 'homemade', label: tr('I make it', 'Én készítem') }]}
         />
         <label className="flavour">
           <input
             type="checkbox" checked={draft.atHome}
             onChange={(event) => { const atHome = event.target.checked; setDraft((old) => ({ ...old, atHome })) }}
           />
-          Always at home, keep off the shopping list
+          {tr('Always at home, keep off the shopping list', 'Mindig van otthon, ne kerüljön a bevásárlólistára')}
         </label>
-        {food?.source === 'ai' && <p className="small over">These values were estimated by an AI. Compare them with the label if you can; saving marks them as checked.</p>}
+        {food?.source === 'ai' && <p className="small over">{tr('These values were estimated by an AI. Compare them with the label if you can; saving marks them as checked.', 'Ezeket az értékeket egy AI becsülte. Ha tudod, vesd össze a címkével; mentés után ellenőrzöttnek számítanak.')}</p>}
         {homemade && (
           <>
             <TextField
-              label="One batch makes (1 ml is about 1 g)" unit="g" numeric value={homemade.grams} error={errors.makes}
+              label={tr('One batch makes (1 ml is about 1 g)', 'Ennyi lesz belőle (1 ml kb. 1 g)')} unit="g" numeric value={homemade.grams} error={errors.makes}
               onChange={(grams) => setHomemade({ ...homemade, grams })}
             />
             <IngredientFields
@@ -152,30 +154,30 @@ export function FoodEditor({ food, startName = '', startDraft, scanned, foods, c
               choices={[...foods.values()].filter((other) => !food || !contains(other.id, food.id, foods))}
               onChange={(ingredients) => setHomemade({ ...homemade, ingredients })} onNewFood={setNewFood}
             />
-            <p className="small muted">Your shopping list shows these ingredients instead of this food.</p>
+            <p className="small muted">{tr('Your shopping list shows these ingredients instead of this food.', 'A bevásárlólistán ezek a hozzávalók szerepelnek majd az étel helyett.')}</p>
           </>
         )}
-        <p className="label">{homemade ? 'Values per 100 g, finished' : 'Values per 100 g, from the label'}</p>
+        <p className="label">{homemade ? tr('Values per 100 g, finished', 'Értékek 100 g kész ételben') : tr('Values per 100 g, from the label', 'Értékek 100 g-ban, a címkéről')}</p>
         {homemade && (
           <>
-            <button type="button" className="btn soft accent" onClick={workOut}>Work out from ingredients</button>
-            <p className="small muted">“Flavour only” counts as 0. A little fat and protein does stay behind, so change the numbers if you know better.</p>
+            <button type="button" className="btn soft accent" onClick={workOut}>{tr('Work out from ingredients', 'Kiszámítás a hozzávalókból')}</button>
+            <p className="small muted">{tr('“Flavour only” counts as 0. A little fat and protein does stay behind, so change the numbers if you know better.', 'A „csak ízesít” 0-nak számít. Egy kevés zsír és fehérje valójában benne marad, ezért ha jobban tudod, írd át a számokat.')}</p>
           </>
         )}
         <div className="form-grid">
-          <TextField label="Calories" unit="kcal" numeric {...field('kcal')} />
-          <TextField label="Protein" unit="g" numeric placeholder="Unknown" {...field('protein')} />
-          <TextField label="Carbs" unit="g" numeric placeholder="Unknown" {...field('carbs')} />
-          <TextField label="Fat" unit="g" numeric placeholder="Unknown" {...field('fat')} />
-          <TextField label="Salt" unit="g" numeric placeholder="Unknown" {...field('salt')} />
-          <TextField label="Usual portion" unit="g" numeric placeholder="Optional" {...field('portionGrams')} />
+          <TextField label={tr('Calories', 'Kalória')} unit="kcal" numeric {...field('kcal')} />
+          <TextField label={tr('Protein', 'Fehérje')} unit="g" numeric placeholder={tr('Unknown', 'Ismeretlen')} {...field('protein')} />
+          <TextField label={tr('Carbs', 'Szénhidrát')} unit="g" numeric placeholder={tr('Unknown', 'Ismeretlen')} {...field('carbs')} />
+          <TextField label={tr('Fat', 'Zsír')} unit="g" numeric placeholder={tr('Unknown', 'Ismeretlen')} {...field('fat')} />
+          <TextField label={tr('Salt', 'Só')} unit="g" numeric placeholder={tr('Unknown', 'Ismeretlen')} {...field('salt')} />
+          <TextField label={tr('Usual portion', 'Szokásos adag')} unit="g" numeric placeholder={tr('Optional', 'Nem kötelező')} {...field('portionGrams')} />
         </div>
-        {!homemade && <p className="small muted">Type 0 only if the label says 0. If the label shows sodium, multiply it by 2.5 to get salt.</p>}
+        {!homemade && <p className="small muted">{tr('Type 0 only if the label says 0. If the label shows sodium, multiply it by 2.5 to get salt.', 'Csak akkor írj 0-t, ha a címkén is 0 áll. Ha nátrium szerepel rajta, szorozd meg 2,5-tel, az a só.')}</p>}
         <div className="actions">
-          <button type="button" className="btn neutral" onClick={close}>Cancel</button>
-          <button className="btn primary" disabled={saving}>Save food</button>
+          <button type="button" className="btn neutral" onClick={close}>{tr('Cancel', 'Mégse')}</button>
+          <button className="btn primary" disabled={saving}>{tr('Save food', 'Étel mentése')}</button>
         </div>
-        {food && <button type="button" className="btn danger" onClick={remove}>Delete food</button>}
+        {food && <button type="button" className="btn danger" onClick={remove}>{tr('Delete food', 'Étel törlése')}</button>}
       </form>
     </Sheet>
 

@@ -1,5 +1,6 @@
 import type { Activity, PlannedSport } from '../db/db'
 import { sportCredit } from './energy'
+import { tr } from './language'
 
 /** Used for estimates until a weight is entered. */
 export const FALLBACK_KG = 75
@@ -26,18 +27,18 @@ export function expectedCredit(sport: PlannedSport[], activities: Activity[], we
 
 /** MET values from the Compendium of Physical Activities, rounded for everyday use. */
 export const STARTER_ACTIVITIES = [
-  { id: 'walking', name: 'Walking', detail: 'Brisk', met: 4.3 },
-  { id: 'running', name: 'Running', detail: 'About 8 km/h', met: 8.3 },
-  { id: 'cycling', name: 'Cycling', detail: 'Moderate', met: 6.8 },
-  { id: 'swimming', name: 'Swimming', detail: 'Easy laps', met: 5.8 },
-  { id: 'strength', name: 'Strength training', detail: 'Moderate', met: 3.5 },
-  { id: 'yoga', name: 'Yoga', detail: 'Gentle', met: 2.5 },
-  { id: 'hiking', name: 'Hiking', detail: 'Hills', met: 6 },
+  { id: 'walking', name: { en: 'Walking', hu: 'Gyaloglás' }, detail: { en: 'Brisk', hu: 'Tempósan' }, met: 4.3 },
+  { id: 'running', name: { en: 'Running', hu: 'Futás' }, detail: { en: 'About 8 km/h', hu: 'Kb. 8 km/h' }, met: 8.3 },
+  { id: 'cycling', name: { en: 'Cycling', hu: 'Kerékpározás' }, detail: { en: 'Moderate', hu: 'Közepes tempó' }, met: 6.8 },
+  { id: 'swimming', name: { en: 'Swimming', hu: 'Úszás' }, detail: { en: 'Easy laps', hu: 'Lazán, hosszokban' }, met: 5.8 },
+  { id: 'strength', name: { en: 'Strength training', hu: 'Súlyzós edzés' }, detail: { en: 'Moderate', hu: 'Közepes tempó' }, met: 3.5 },
+  { id: 'yoga', name: { en: 'Yoga', hu: 'Jóga' }, detail: { en: 'Gentle', hu: 'Könnyed' }, met: 2.5 },
+  { id: 'hiking', name: { en: 'Hiking', hu: 'Túrázás' }, detail: { en: 'Hills', hu: 'Dombokon' }, met: 6 },
 ]
 
 /** 60 -> "1 hr", 90 -> "1 hr 30 min", 45 -> "45 min" */
 export function formatMinutes(minutes: number): string {
   const hours = Math.floor(minutes / 60)
   const rest = Math.round(minutes % 60)
-  return [hours && `${hours} hr`, rest && `${rest} min`].filter(Boolean).join(' ') || '0 min'
+  return [hours && `${hours} ${tr('hr', 'óra')}`, (rest > 0 || !hours) && `${rest} ${tr('min', 'perc')}`].filter(Boolean).join(' ')
 }

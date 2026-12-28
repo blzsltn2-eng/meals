@@ -1,8 +1,9 @@
 import { useState } from 'react'
 import type { Meal } from '../db/db'
 import { acceptWeek, clearPlannedMeals, type PlanData } from '../db/plan'
-import { addDays, fromDayKey, startOfWeek } from '../lib/dates'
-import { formatKcal } from '../lib/format'
+import { addDays, showDate, startOfWeek } from '../lib/dates'
+import { formatKcal, formatNumber } from '../lib/format'
+import { capital, locale, tr } from '../lib/language'
 import { totalsFor } from '../lib/loggable'
 import { addTotals, formatSalt } from '../lib/nutrition'
 import { planWeek, shareOfDay, type PlanDay, type Slot } from '../lib/planner'
@@ -14,11 +15,11 @@ import { Sheet } from './Sheet'
 import { showToast } from './Toast'
 
 const newSeed = () => Math.floor(Math.random() * 2 ** 32)
-const shortDate = (day: string) => fromDayKey(day).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })
+const shortDate = (day: string) => showDate(day, { day: 'numeric', month: 'short' })
 
 /** ["lunch", "dinner"] -> "lunch and dinner" */
-const listOf = (names: string[]) => names.join(', ').replace(/, ([^,]*)$/, ' and $1')
-const namesOf = (meals: Meal[]) => listOf(MEALS.filter(({ id }) => meals.includes(id)).map(({ label }) => label.toLocaleLowerCase()))
+const list = new Intl.ListFormat(locale)
+const namesOf = (meals: Meal[]) => list.format(MEALS.filter(({ id }) => meals.includes(id)).map(({ label }) => label.toLocaleLowerCase()))
 
 function prepare(plan: PlanData, today: string) {
   const monday = addDays(startOfWeek(today), 7)
@@ -91,23 +92,26 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
     setSaving(true)
     try {
       await acceptWeek(dates, week)
-      showToast('Next week is planned.')
+      showToast(tr('Next week is planned.', 'A jövő hét be van tervezve.'))
       onClose()
     } catch {
       setSaving(false)
-      showToast("Couldn't save the plan. Try again.")
+      showToast(tr("Couldn't save the plan. Try again.", 'Nem sikerült menteni a tervet. Próbáld újra.'))
     }
   }
 
   async function startOver() {
     const agreed = await askConfirm({
-      title: `Clear next week’s ${meals.length === MEALS.length ? 'meals' : namesOf(meals)}?`, detail: 'This also removes what you planned by hand. Planned sport stays.', yes: 'Clear', no: 'Keep them',
+      title: meals.length === MEALS.length
+        ? tr('Clear next week’s meals?', 'Törlöd a jövő heti étkezéseket?')
+        : tr(`Clear next week’s ${namesOf(meals)}?`, `Törlöd a jövő hétről ezt: ${namesOf(meals)}?`),
+      detail: tr('This also removes what you planned by hand. Planned sport stays.', 'Ez azt is törli, amit kézzel terveztél be. A tervezett sport megmarad.'), yes: tr('Clear', 'Törlés'), no: tr('Keep them', 'Megtartom'),
     })
     if (!agreed) return
     try {
       await clearPlannedMeals(from, to, meals)
     } catch {
-      return showToast("Couldn't clear the week. Try again.")
+      return showToast(tr("Couldn't clear the week. Try again.", 'Nem sikerült törölni a hetet. Próbáld újra.'))
     }
     const fresh = prepare({ ...plan, planned: plan.planned.filter((meal) => meal.date < from || meal.date > to || !meals.includes(meal.meal)) }, today)
     setInput(fresh)
@@ -120,11 +124,11 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
 
   if (candidates.length === 0 && !hasKept) {
     return (
-      <Sheet title="Next week" detail={range} onClose={onClose}>
-        <p>The planner builds your week from your recipes, so add a few first. About two for breakfast and four for lunch and dinner give a varied week.</p>
+      <Sheet title={tr('Next week', 'Jövő hét')} detail={range} onClose={onClose}>
+        <p>{tr('The planner builds your week from your recipes, so add a few first. About two for breakfast and four for lunch and dinner give a varied week.', 'A tervező a receptjeidből állítja össze a hetet, ezért előbb adj hozzá néhányat. Kb. két reggeli és négy ebéd vagy vacsora már változatos hetet ad.')}</p>
         <div className="actions">
-          <button className="btn neutral" onClick={onClose}>Close</button>
-          <a className="btn primary" href="#/recipes">Go to Recipes</a>
+          <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button>
+          <a className="btn primary" href="#/recipes">{tr('Go to Recipes', 'Ugrás a receptekhez')}</a>
         </div>
       </Sheet>
     )
@@ -136,7 +140,7 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
     const chosen = slots.map((slot) => ({ ...slot, item: plan.items.find((item) => item.kind === 'recipe' && item.id === slot.recipeId)! }))
     const dishes = [
       ...kept[index]!.map((meal) => ({ meal: meal.meal, name: meal.loggable.name, totals: meal.totals })),
-      ...chosen.map(({ meal, amount, item }) => ({ meal, name: amount === 1 ? item.name : `${amount}× ${item.name}`, totals: totalsFor(item, amount) })),
+      ...chosen.map(({ meal, amount, item }) => ({ meal, name: amount === 1 ? item.name : `${formatNumber(amount)}× ${item.name}`, totals: totalsFor(item, amount) })),
     ].sort((a, b) => MEALS.findIndex(({ id }) => id === a.meal) - MEALS.findIndex(({ id }) => id === b.meal))
     return {
       date, slots, totals: addTotals(dishes.map((dish) => dish.totals)),
@@ -150,37 +154,43 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
   const saltUnknown = rows.some((row) => !row.totals.salt.complete)
   const farOff = rows.filter((row, index) => shares[index]! > 0 && Math.abs(row.totals.kcal.known / (days[index]!.target * shares[index]!) - 1) > 0.15).length
   const saltText = partly
-    ? tooSalty > 0 ? `${tooSalty} ${tooSalty === 1 ? 'day' : 'days'} with a lot of salt` : saltUnknown ? 'some salt values unknown' : 'salt looks fine'
+    ? tooSalty > 0 ? tr(`${tooSalty} ${tooSalty === 1 ? 'day' : 'days'} with a lot of salt`, `${tooSalty} napon sok a só`) : saltUnknown ? tr('some salt values unknown', 'nem minden sóérték ismert') : tr('salt looks fine', 'a só rendben van')
     : tooSalty > 0
-    ? `${tooSalty} ${tooSalty === 1 ? 'day' : 'days'} over ${saltLimit} g salt`
-    : saltUnknown ? 'some salt values unknown' : `every day under ${saltLimit} g salt`
+    ? tr(`${tooSalty} ${tooSalty === 1 ? 'day' : 'days'} over ${saltLimit} g salt`, `${tooSalty} napon több mint ${formatNumber(saltLimit)} g só`)
+    : saltUnknown ? tr('some salt values unknown', 'nem minden sóérték ismert') : tr(`every day under ${saltLimit} g salt`, `minden nap ${formatNumber(saltLimit)} g só alatt`)
   const nothingNew = week.every((slots) => slots.length === 0)
   /** Whether clearing would make room for the chosen meals. */
   const canClear = kept.some((list) => list.some((item) => meals.includes(item.meal)))
 
   return (
-    <Sheet title="Next week" detail={`${range} · ${saltText}`} onClose={onClose}>
-      <ChoiceField label="Meals to plan" options={MEALS.map(({ id, label }) => ({ value: id, label }))} value={meals} onChange={toggle} />
+    <Sheet title={tr('Next week', 'Jövő hét')} detail={`${range} · ${saltText}`} onClose={onClose}>
+      <ChoiceField label={tr('Meals to plan', 'Tervezendő étkezések')} options={MEALS.map(({ id, label }) => ({ value: id, label }))} value={meals} onChange={toggle} />
       {meals.length > 0 && partly && (
-        <p className="small muted">Leaves about {formatKcal(Math.round(roomLeft / 50) * 50)} kcal a day for {namesOf(skipped)}.</p>
+        <p className="small muted">{tr(
+          `Leaves about ${formatKcal(Math.round(roomLeft / 50) * 50)} kcal a day for ${namesOf(skipped)}.`,
+          `Naponta kb. ${formatKcal(Math.round(roomLeft / 50) * 50)} kcal marad erre: ${namesOf(skipped)}.`,
+        )}</p>
       )}
       {farOff > 0 && meals.length > 0 && !nothingNew && (
-        <p className="small over">{farOff} {farOff === 1 ? 'day is' : 'days are'} far from {partly ? 'the calories for these meals' : 'your calorie target'}. More recipes would help.</p>
+        <p className="small over">{tr(
+          `${farOff} ${farOff === 1 ? 'day is' : 'days are'} far from ${partly ? 'the calories for these meals' : 'your calorie target'}. More recipes would help.`,
+          `${farOff} nap messze van ${partly ? 'az ezekre az étkezésekre szánt kalóriától' : 'a napi kalóriacélodtól'}. Több recept segítene.`,
+        )}</p>
       )}
       <ul className="week-plan">
         {rows.map((row, index) => {
-          const name = fromDayKey(row.date).toLocaleDateString('en-GB', { weekday: 'short' })
+          const name = capital(showDate(row.date, { weekday: 'short' }))
           return (
             <li key={row.date}>
               <strong>{name}</strong>
               <div>
-                <p>{row.names.join(' · ') || 'Nothing yet'}</p>
+                <p>{row.names.join(' · ') || tr('Nothing yet', 'Még semmi')}</p>
                 <p className="muted">{formatKcal(row.totals.kcal.known)} kcal · {formatSalt(row.totals.salt)}</p>
               </div>
               {row.slots.length > 0 && (
                 <>
                   <button
-                    className="lock" aria-label={`Lock ${name}`} aria-pressed={locked[index]}
+                    className="lock" aria-label={tr(`Lock ${name}`, `Rögzítés: ${name}`)} aria-pressed={locked[index]}
                     onClick={() => setLocked(locked.map((value, other) => (other === index ? !value : value)))}
                   >
                     <svg viewBox="0 0 24 24" aria-hidden="true">
@@ -188,7 +198,7 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
                       <path d={locked[index] ? 'M8 11V8a4 4 0 0 1 8 0v3' : 'M8 11V7a4 4 0 0 1 7.5-2'} />
                     </svg>
                   </button>
-                  <button className="btn soft accent" aria-label={`Swap ${name}`} disabled={locked[index]} onClick={() => swap(index)}>Swap</button>
+                  <button className="btn soft accent" aria-label={tr(`Swap ${name}`, `Csere: ${name}`)} disabled={locked[index]} onClick={() => swap(index)}>{tr('Swap', 'Csere')}</button>
                 </>
               )}
             </li>
@@ -196,17 +206,20 @@ export function NextWeekSheet({ plan, today, onClose }: { plan: PlanData; today:
         })}
       </ul>
       {nothingNew && !canClear && (
-        <p className="muted">{meals.length === 0 ? 'Choose at least one meal.' : `None of your recipes are marked as good for ${namesOf(meals)}. You can change that when you edit a recipe.`}</p>
+        <p className="muted">{meals.length === 0 ? tr('Choose at least one meal.', 'Válassz legalább egy étkezést.') : tr(
+          `None of your recipes are marked as good for ${namesOf(meals)}. You can change that when you edit a recipe.`,
+          `Egyik recepted sincs megjelölve erre: ${namesOf(meals)}. Ezt a recept szerkesztésénél módosíthatod.`,
+        )}</p>
       )}
-      {nothingNew && !canClear ? <button className="btn neutral" onClick={onClose}>Close</button> : nothingNew ? (
+      {nothingNew && !canClear ? <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button> : nothingNew ? (
         <div className="actions">
-          <button className="btn neutral" onClick={onClose}>Close</button>
-          <button className="btn primary" onClick={startOver}>Clear and plan again</button>
+          <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button>
+          <button className="btn primary" onClick={startOver}>{tr('Clear and plan again', 'Törlés és újratervezés')}</button>
         </div>
       ) : (
         <div className="actions">
-          <button className="btn neutral" onClick={shuffle}>Shuffle</button>
-          <button className="btn primary" disabled={saving} onClick={accept}>Accept week</button>
+          <button className="btn neutral" onClick={shuffle}>{tr('Shuffle', 'Keverés')}</button>
+          <button className="btn primary" disabled={saving} onClick={accept}>{tr('Accept week', 'Hét elfogadása')}</button>
         </div>
       )}
     </Sheet>

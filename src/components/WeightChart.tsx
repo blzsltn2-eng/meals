@@ -1,5 +1,7 @@
 import type { Weight } from '../db/db'
-import { fromDayKey } from '../lib/dates'
+import { fromDayKey, showDate } from '../lib/dates'
+import { formatNumber } from '../lib/format'
+import { tr } from '../lib/language'
 
 /** Weights oldest first, at least two. Spaced by date, so a missed week shows as a longer line. */
 export function WeightChart({ weights }: { weights: Weight[] }) {
@@ -13,11 +15,11 @@ export function WeightChart({ weights }: { weights: Weight[] }) {
     x: ((time(weight) - time(first)) / (time(last) - time(first))) * 316 + 4,
     y: ((highest - weight.kg) / range) * 56 + 4,
   }))
-  const label = ({ date, kg }: Weight) => `${kg} kg · ${fromDayKey(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+  const label = ({ date, kg }: Weight) => `${formatNumber(kg)} kg · ${showDate(date, { day: 'numeric', month: 'short' })}`
 
   return (
     <figure className="card chart">
-      <svg viewBox="0 0 324 64" role="img" aria-label={`Weight went from ${label(first)} to ${label(last)}`}>
+      <svg viewBox="0 0 324 64" role="img" aria-label={tr(`Weight went from ${label(first)} to ${label(last)}`, `Testsúly: először ${label(first)}, legutóbb ${label(last)}`)}>
         <polyline points={points.map(({ x, y }) => `${x},${y}`).join(' ')} />
         <circle cx={points.at(-1)!.x} cy={points.at(-1)!.y} r="5" />
       </svg>

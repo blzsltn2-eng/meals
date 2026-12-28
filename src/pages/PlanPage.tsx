@@ -6,14 +6,18 @@ import { ShoppingSheet } from '../components/ShoppingSheet'
 import { PlanSportSheet } from '../components/SportSheets'
 import type { Meal, PlannedSport } from '../db/db'
 import { usePlan } from '../db/plan'
-import { addDays, fromDayKey, longDate, monthGrid, startOfWeek, toDayKey } from '../lib/dates'
+import { addDays, fromDayKey, longDate, monthGrid, showDate, startOfWeek, toDayKey } from '../lib/dates'
 import { sportCredit } from '../lib/energy'
 import { formatKcal } from '../lib/format'
+import { capital, locale, tr } from '../lib/language'
 import { amountLabel } from '../lib/loggable'
 import { addTotals, formatAmount, formatSalt } from '../lib/nutrition'
 import { expectedCredit, formatMinutes } from '../lib/sport'
 import { MEALS } from '../meals'
 import { useTodayKey } from '../useTodayKey'
+
+const WEEKDAYS = tr(['M', 'T', 'W', 'T', 'F', 'S', 'S'], ['H', 'K', 'Sze', 'Cs', 'P', 'Szo', 'V'])
+const shortDate = (day: string) => showDate(day, { day: 'numeric', month: 'short' })
 
 type Open =
   | { sheet: 'week' | 'shopping' }
@@ -34,15 +38,15 @@ export function PlanPage() {
   const plan = usePlan(selected < monthStart ? selected : monthStart, selected > monthEnd ? selected : monthEnd, today)
 
   const thisYear = month.getFullYear() === fromDayKey(today).getFullYear()
-  const title = month.toLocaleDateString('en-GB', { month: 'long', year: thisYear ? undefined : 'numeric' })
+  const title = capital(month.toLocaleDateString(locale, { month: 'long', year: thisYear ? undefined : 'numeric' }))
   const moveMonth = (by: number) => setMonth(new Date(month.getFullYear(), month.getMonth() + by, 1))
 
   const header = (
     <header className="split">
       <h1 aria-live="polite">{title}</h1>
       <div className="day-nav">
-        <button aria-label="Previous month" onClick={() => moveMonth(-1)}>‹</button>
-        <button aria-label="Next month" onClick={() => moveMonth(1)}>›</button>
+        <button aria-label={tr('Previous month', 'Előző hónap')} onClick={() => moveMonth(-1)}>‹</button>
+        <button aria-label={tr('Next month', 'Következő hónap')} onClick={() => moveMonth(1)}>›</button>
       </div>
     </header>
   )
@@ -62,21 +66,22 @@ export function PlanPage() {
 
   const monday = startOfWeek(selected)
   const thisMonday = startOfWeek(today)
-  const weekName = monday === thisMonday ? 'this week' : monday === addDays(thisMonday, 7) ? 'next week' : `the week of ${fromDayKey(monday).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}`
+  const weekName = monday === thisMonday ? tr('this week', 'ez a hét') : monday === addDays(thisMonday, 7) ? tr('next week', 'jövő hét')
+    : tr(`the week of ${shortDate(monday)}`, `${shortDate(monday)} – ${shortDate(addDays(monday, 6))}`)
 
   return (
     <>
       {header}
 
       <section className="card calendar" aria-label={title}>
-        {['M', 'T', 'W', 'T', 'F', 'S', 'S'].map((letter, index) => (
+        {WEEKDAYS.map((letter, index) => (
           <span key={index} className="weekday" aria-hidden="true">{letter}</span>
         ))}
         {monthGrid(month.getFullYear(), month.getMonth()).map((key, index) => {
           if (!key) return <span key={index} />
           const spoken = [
-            fromDayKey(key).toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long' }),
-            mealDays.has(key) && 'has meals', sportDays.has(key) && 'has sport', plan.streakDays.has(key) && 'part of a streak',
+            showDate(key, { weekday: 'long', day: 'numeric', month: 'long' }),
+            mealDays.has(key) && tr('has meals', 'van étkezés'), sportDays.has(key) && tr('has sport', 'van sport'), plan.streakDays.has(key) && tr('part of a streak', 'sorozat része'),
           ].filter(Boolean).join(', ')
           return (
             <button
@@ -97,7 +102,7 @@ export function PlanPage() {
         <div>
           <h2>{longDate(selected, today)}</h2>
           {planned.length + entries.length > 0 && (
-            <p className="small muted">{formatAmount(totals.kcal, 'kcal')} of {formatKcal(target.kcal + credit)}{credit > 0 && ' with sport'} · {formatSalt(totals.salt)}</p>
+            <p className="small muted">{formatAmount(totals.kcal, 'kcal')} {tr('of', '/')} {formatKcal(target.kcal + credit)}{credit > 0 && ` ${tr('with sport', '(sporttal)')}`} · {formatSalt(totals.salt)}</p>
           )}
         </div>
         <ul className="marked-list compact">
@@ -113,7 +118,7 @@ export function PlanPage() {
                     {coming.map((item) => (
                       <span key={item.id} className="planned">{item.loggable.name} <span className="muted">{amountLabel(item.item.kind, item.amount)}</span></span>
                     ))}
-                    {eaten.length + coming.length === 0 && <span className="planned add">Nothing yet</span>}
+                    {eaten.length + coming.length === 0 && <span className="planned add">{tr('Nothing yet', 'Még semmi')}</span>}
                   </span>
                   <span className="muted" aria-hidden="true">›</span>
                 </button>
@@ -130,18 +135,18 @@ export function PlanPage() {
                   {item.name} <span className="muted">{formatMinutes(item.minutes)}</span>
                 </button>
               ))}
-              {plan.activities.length > 0 && <button className="planned add" onClick={() => setOpen({ sheet: 'sport' })}>+ Plan sport</button>}
+              {plan.activities.length > 0 && <button className="planned add" onClick={() => setOpen({ sheet: 'sport' })}>{tr('+ Plan sport', '+ Sport tervezése')}</button>}
             </div>
           </li>
         </ul>
       </section>
 
-      <button className="btn primary" onClick={() => setOpen({ sheet: 'week' })}>Plan next week</button>
-      <button className="btn soft accent" onClick={() => setOpen({ sheet: 'shopping' })}>Shopping list for {weekName}</button>
+      <button className="btn primary" onClick={() => setOpen({ sheet: 'week' })}>{tr('Plan next week', 'Jövő hét tervezése')}</button>
+      <button className="btn soft accent" onClick={() => setOpen({ sheet: 'shopping' })}>{tr(`Shopping list for ${weekName}`, `Bevásárlólista · ${weekName}`)}</button>
 
       {open?.sheet === 'week' && <NextWeekSheet plan={plan} today={today} onClose={close} />}
       {open?.sheet === 'shopping' && (
-        <ShoppingSheet plan={plan} monday={monday} title={`Shopping for ${weekName}`} today={today} onClose={close} />
+        <ShoppingSheet plan={plan} monday={monday} title={tr(`Shopping for ${weekName}`, `Bevásárlás · ${weekName}`)} today={today} onClose={close} />
       )}
       {open?.sheet === 'meal' && (
         <MealFlow

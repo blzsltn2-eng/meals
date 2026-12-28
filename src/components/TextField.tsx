@@ -1,4 +1,5 @@
 import { useId } from 'react'
+import { decimalText } from '../lib/format'
 
 interface Props {
   /** Avoid plain "Name": phones then offer your contact details, even with autocomplete off. */
@@ -30,7 +31,7 @@ export function TextField({ label, value, onChange, error, unit, placeholder, nu
           autoComplete="off"
           list={suggestions && `${id}-list`}
           placeholder={placeholder}
-          value={value}
+          value={numeric ? decimalText(value) : value}
           aria-invalid={Boolean(error)}
           aria-describedby={error ? `${id}-error` : undefined}
           onChange={(event) => onChange(event.target.value)}

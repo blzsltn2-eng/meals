@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef } from 'react'
+import { tr } from '../lib/language'
 
 interface Props {
   title: string
@@ -48,7 +49,7 @@ export function Sheet({ title, detail, done, onClose, children }: Props) {
         <header>
           <div className="split">
             <h2 id={titleId}>{title}</h2>
-            {done && <button className="text-button" onClick={onClose}>Done</button>}
+            {done && <button className="text-button" onClick={onClose}>{tr('Done', 'Kész')}</button>}
           </div>
           {detail && <p className="muted">{detail}</p>}
         </header>

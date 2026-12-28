@@ -2,6 +2,7 @@ import type {
   Activity, Food, LogEntry, PlannedMeal, PlannedSport, Recipe, Settings, ShoppingCheck, Weight, Workout,
 } from '../db/db'
 import { DEFAULT_SETTINGS, guessMeals, isHousehold } from './defaults'
+import { tr } from './language'
 import { NUTRIENT_KEYS } from './nutrition'
 
 export const BACKUP_APP = 'fitness-meal-planner'
@@ -108,15 +109,15 @@ export function parseBackup(json: string): ParsedBackup {
   try {
     file = JSON.parse(json)
   } catch {
-    return fail("This file isn't a backup, or it's damaged.")
+    return fail(tr("This file isn't a backup, or it's damaged.", 'Ez a fájl nem biztonsági mentés, vagy megsérült.'))
   }
   if (!shape({ app: oneOf(BACKUP_APP), version: positive, exportedAt: text, data: shape({}) })(file)) {
-    return fail("This file isn't a backup from this app.")
+    return fail(tr("This file isn't a backup from this app.", 'Ez nem ennek az alkalmazásnak a mentése.'))
   }
-  if ((file as Backup).version > BACKUP_VERSION) return fail('This backup comes from a newer version. Update the app first.')
+  if ((file as Backup).version > BACKUP_VERSION) return fail(tr('This backup comes from a newer version. Update the app first.', 'Ez a mentés újabb verzióból származik. Előbb frissítsd az alkalmazást.'))
   const backup = upgrade(file as Backup)
   for (const [name, check] of Object.entries(tables)) {
-    if (!check(backup.data[name as keyof BackupData])) return fail(`This backup is damaged (${name}).`)
+    if (!check(backup.data[name as keyof BackupData])) return fail(tr(`This backup is damaged (${name}).`, `Ez a mentés sérült (${name}).`))
   }
   return { ok: true, backup }
 }

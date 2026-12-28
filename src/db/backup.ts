@@ -1,6 +1,7 @@
 import { BACKUP_APP, BACKUP_VERSION, type Backup } from '../lib/backup'
 import { db } from './db'
 import { getSettings } from './settings'
+import { translateSaved } from './translate'
 
 export async function createBackup(): Promise<Backup> {
   // One transaction, so the file is a single consistent moment.
@@ -38,4 +39,6 @@ export async function restoreBackup({ data }: Backup): Promise<void> {
     await db.plannedSport.bulkAdd(data.plannedSport)
     await db.shopping.bulkAdd(data.shopping)
   })
+  // The file may be in the other language. If this fails, the names stay as they are, but the data is in.
+  await translateSaved().catch(() => {})
 }

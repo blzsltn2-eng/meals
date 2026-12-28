@@ -3,14 +3,15 @@ import { createBackup, restoreBackup } from '../db/backup'
 import { saveSettings, useSettings } from '../db/settings'
 import { parseBackup } from '../lib/backup'
 import { toDayKey } from '../lib/dates'
+import { locale, tr } from '../lib/language'
 import { askConfirm } from './Confirm'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
 
 const dateText = (date: number | string) =>
-  new Date(date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
+  new Date(date).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })
 
-const count = (list: unknown[], word: string) => `${list.length} ${word}${list.length === 1 ? '' : 's'}`
+const count = (list: unknown[], word: string, hungarian: string) => tr(`${list.length} ${word}${list.length === 1 ? '' : 's'}`, `${list.length} ${hungarian}`)
 
 /** Hands over the file. Returns false if the person cancelled the share menu. */
 async function deliver(file: File): Promise<boolean> {
@@ -52,44 +53,48 @@ export function BackupSheet({ onClose }: { onClose: () => void }) {
 
   const exportFile = () => run(async () => {
     const json = JSON.stringify(await createBackup(), null, 2)
-    const file = new File([json], `meal-planner-backup-${toDayKey(new Date())}.json`, { type: 'application/json' })
+    const file = new File([json], `${tr('meal-planner-backup', 'etrend-mentes')}-${toDayKey(new Date())}.json`, { type: 'application/json' })
     if (await deliver(file)) await saveSettings({ lastBackupAt: Date.now() })
-  }, "Couldn't create the backup. Try again.")
+  }, tr("Couldn't create the backup. Try again.", 'Nem sikerült elkészíteni a mentést. Próbáld újra.'))
 
   const importFile = (file: File) => run(async () => {
     const result = parseBackup(await file.text())
     if (!result.ok) return showToast(result.message)
     const { data, exportedAt } = result.backup
     const agreed = await askConfirm({
-      title: 'Replace everything here?',
-      detail: `Backup from ${dateText(exportedAt)}: ${count(data.foods, 'food')}, ${count(data.recipes, 'recipe')}, ${count(data.logEntries, 'logged item')}. Everything now in this app will be replaced.`,
-      yes: 'Replace',
-      no: 'Cancel',
+      title: tr('Replace everything here?', 'Mindent lecserélsz?'),
+      detail: [
+        `${tr('Backup from', 'A mentés ideje:')} ${dateText(exportedAt)}`,
+        `: ${count(data.foods, 'food', 'étel')}, ${count(data.recipes, 'recipe', 'recept')}, ${count(data.logEntries, 'logged item', 'naplóbejegyzés')}. `,
+        tr('Everything now in this app will be replaced.', 'Minden, ami most az alkalmazásban van, lecserélődik.'),
+      ].join(''),
+      yes: tr('Replace', 'Csere'),
+      no: tr('Cancel', 'Mégse'),
     })
     if (!agreed) return
     await restoreBackup(result.backup)
-    showToast('Backup restored.')
+    showToast(tr('Backup restored.', 'A mentés visszaállítva.'))
     onClose()
-  }, "Couldn't restore the backup. Nothing was changed.")
+  }, tr("Couldn't restore the backup. Nothing was changed.", 'Nem sikerült visszaállítani a mentést. Semmi nem változott.'))
 
   return (
     <Sheet
-      title="Backup"
-      detail={settings?.lastBackupAt ? `Last export: ${dateText(settings.lastBackupAt)}` : 'No backup yet'}
+      title={tr('Backup', 'Biztonsági mentés')}
+      detail={settings?.lastBackupAt ? `${tr('Last export:', 'Utolsó mentés:')} ${dateText(settings.lastBackupAt)}` : tr('No backup yet', 'Még nincs mentés')}
       onClose={onClose}
     >
-      <p>Your data lives only on this device. Export a backup regularly, and before you change phones.</p>
-      <button className="btn primary" disabled={busy} onClick={exportFile}>Export backup</button>
-      <button className="btn soft accent" disabled={busy} onClick={() => picker.current?.click()}>Import backup</button>
+      <p>{tr('Your data lives only on this device. Export a backup regularly, and before you change phones.', 'Az adataid csak ezen a készüléken vannak. Készíts rendszeresen mentést, és telefoncsere előtt is.')}</p>
+      <button className="btn primary" disabled={busy} onClick={exportFile}>{tr('Export backup', 'Mentés készítése')}</button>
+      <button className="btn soft accent" disabled={busy} onClick={() => picker.current?.click()}>{tr('Import backup', 'Mentés visszaállítása')}</button>
       <input
-        ref={picker} type="file" accept=".json,application/json" hidden aria-label="Backup file"
+        ref={picker} type="file" accept=".json,application/json" hidden aria-label={tr('Backup file', 'Mentésfájl')}
         onChange={(event) => {
           const file = event.target.files?.[0]
           event.target.value = '' // so the same file can be chosen again
           if (file) void importFile(file)
         }}
       />
-      <button className="btn neutral" onClick={onClose}>Close</button>
+      <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button>
     </Sheet>
   )
 }

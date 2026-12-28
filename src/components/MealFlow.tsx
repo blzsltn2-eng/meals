@@ -4,16 +4,18 @@ import { logItem } from '../db/log'
 import { eatPlanned, planMeal, removePlannedMeal, type PlannedView } from '../db/plan'
 import { longDate } from '../lib/dates'
 import type { FoodDraft } from '../lib/forms'
+import { tr } from '../lib/language'
 import type { Loggable } from '../lib/loggable'
 import type { Totals } from '../lib/nutrition'
 import { categoriesOf } from '../lib/recipeList'
-import { mealName } from '../meals'
+import { addToMeal, mealName } from '../meals'
 import { AmountSheet } from './AmountSheet'
 import { FoodEditor } from './FoodEditor'
 import { ItemSheet, type MealItem } from './ItemSheet'
 import { MealSheet } from './MealSheet'
 import { ScanSheet, type Scanned } from './ScanSheet'
 import { showToast } from './Toast'
+import { SAVE_FAILED } from './messages'
 
 type Step =
   | { at: 'meal' | 'scan' }
@@ -42,7 +44,6 @@ interface Props {
 export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, items, foods, day, onClose }: Props) {
   const [step, setStep] = useState<Step>({ at: 'meal' })
   const back = () => setStep({ at: 'meal' })
-  const name = mealName(meal).toLocaleLowerCase()
   const canEat = date <= today
 
   async function run(task: () => Promise<unknown>, done: string) {
@@ -51,7 +52,7 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
       showToast(done)
       back()
     } catch {
-      showToast("Couldn't save on this device. Try again.")
+      showToast(SAVE_FAILED)
     }
   }
 
@@ -82,7 +83,7 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
     return (
       <AmountSheet
         item={item} meal={meal} canChangeMeal={!!step.planned} startAmount={step.planned?.amount} day={plans ? undefined : day}
-        submitLabel={step.planned ? 'Save' : plans ? `Plan for ${name}` : `Add to ${name}`}
+        submitLabel={step.planned ? tr('Save', 'Mentés') : plans ? tr(`Plan for ${mealName(meal).toLocaleLowerCase()}`, 'Betervezem') : addToMeal(meal)}
         onSubmit={(amount, chosen) => plans
           ? planMeal({ date, meal: chosen, amount, item: { kind: item.kind, id: item.id } }, step.planned?.id)
           : logItem(item, amount, chosen, date)}
@@ -96,9 +97,9 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
       <ItemSheet shown={step.shown} onClose={back}>
         {plan && (
           <>
-            {canEat && <button className="btn primary" onClick={() => run(() => eatPlanned(plan), 'Logged.')}>I ate this</button>}
-            <button className="btn soft accent" onClick={() => setStep({ at: 'amount', ...plan.item, planned: plan })}>Change amount or meal</button>
-            <button className="btn danger" onClick={() => run(() => removePlannedMeal(plan.id), 'Removed from the plan.')}>Remove from plan</button>
+            {canEat && <button className="btn primary" onClick={() => run(() => eatPlanned(plan), tr('Logged.', 'Naplózva.'))}>{tr('I ate this', 'Megettem')}</button>}
+            <button className="btn soft accent" onClick={() => setStep({ at: 'amount', ...plan.item, planned: plan })}>{tr('Change amount or meal', 'Mennyiség vagy étkezés módosítása')}</button>
+            <button className="btn danger" onClick={() => run(() => removePlannedMeal(plan.id), tr('Removed from the plan.', 'Kivéve a tervből.'))}>{tr('Remove from plan', 'Kivétel a tervből')}</button>
           </>
         )}
       </ItemSheet>

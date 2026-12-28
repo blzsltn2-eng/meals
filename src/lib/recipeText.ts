@@ -1,11 +1,13 @@
 import type { Meal } from '../db/db'
 import { isHousehold } from './defaults'
 import { checkFood, EMPTY_FOOD, type FoodDraft } from './forms'
+import { language, plain, tr } from './language'
 import { NUTRIENT_KEYS, type NutrientKey } from './nutrition'
 
 /**
  * Recipes as plain text, so any AI chat can write one. The app gives the AI a fixed
  * format, then reads the reply forgivingly: AIs add bold text, bullets and small talk.
+ * Replies in English and Hungarian are both understood, whatever language the app is in.
  */
 
 export interface TextIngredient {
@@ -27,8 +29,9 @@ export type RecipeText =
 
 export type ReadRecipe = { ok: true; value: RecipeText } | { ok: false; message: string }
 
-export function aiInstructions(foodNames: string[]): string {
-  return `Write a recipe that I can paste into my meal planning app. If I haven't said what I want to eat, ask me first.
+export const aiInstructions = (foodNames: string[]) => tr(englishInstructions, hungarianInstructions)(foodNames.map((name) => `- ${name}`).join('\n'))
+
+const englishInstructions = (names: string) => `Write a recipe that I can paste into my meal planning app. If I haven't said what I want to eat, ask me first.
 
 Reply with only this format, in plain text:
 
@@ -58,31 +61,77 @@ Ingredients:
 - Ingredient name: 400 g (flavour only) | per 100 g: kcal 150, protein 10, carbs 5, fat 9, salt 0.1
 
 Names my app already knows:
-${foodNames.map((name) => `- ${name}`).join('\n')}
+${names}
 `
+
+const hungarianInstructions = (names: string) => `Írj egy receptet, amit be tudok illeszteni az étrendtervező alkalmazásomba. Ha még nem írtam, mit szeretnék enni, előbb kérdezz meg.
+
+Csak ebben a formában válaszolj, egyszerű szövegként:
+
+Recept: Az étel neve
+Kategória: Egy-két szó
+Adagok: 2
+Mire jó: ebéd, vacsora
+Hozzávalók:
+- Hozzávaló neve: 200 g | 100 g-ban: kcal 150, fehérje 10, szénhidrát 5, zsír 9, só 0,1
+
+Szabályok:
+- Az „Adagok” egész szám. A súlyok a teljes receptre vonatkoznak, nem egy adagra.
+- A „Mire jó” ezek közül egy vagy több: reggeli, ebéd, vacsora, nasi.
+- Minden súlyt grammban adj meg, a folyadékokat, a tojást, az olajat és a fűszereket is. Ne írj darabot, bögrét vagy kanalat.
+- Nyers súlyt adj meg, kivéve, ha a listán szereplő név szerint főtt vagy sült.
+- Soronként egy hozzávaló legyen, megjegyzés nélkül.
+- Minden hozzávaló után írd oda a 100 grammra vonatkozó tápértékét, ahogy a példában, a víznél, sónál és cukornál is. Általános tápanyagtáblázatokat használj, ugyanarra a nyers vagy főtt állapotra, mint a súly.
+- A fehérje, szénhidrát, zsír és só grammban van. A só a nátrium 2,5-szöröse. Ha egy értéket tényleg nem tudsz, írj ?-et.
+- Olyan hozzávalókat válassz, amikkel a legjobb lesz a recept. Az alábbi lista nem korlát, hacsak nem mondom.
+- Ha egy hozzávaló szerepel a listán, pontosan másold ki a nevét. Ha nem, rövid, egyszerű magyar nevet írj.
+
+Ha olyan házi alapot kérek, amit más receptekben használok, például alaplevet vagy szószt, akkor ezt a formát használd. Amit csak belefőzünk, aztán kiveszünk, ahhoz írd oda: „(csak ízesít)”.
+
+Házi: Név
+Mennyiség: 1000 g
+Hozzávalók:
+- Hozzávaló neve: 400 g (csak ízesít) | 100 g-ban: kcal 150, fehérje 10, szénhidrát 5, zsír 9, só 0,1
+
+Ezeket a neveket már ismeri az alkalmazásom:
+${names}
+`
+
+/** Hungarian headings, without accents, and the English ones they stand for. */
+const HEADINGS: Record<string, string> = {
+  recept: 'recipe', hazi: 'homemade', kategoria: 'category', adag: 'portions', adagok: 'portions',
+  'mire jo': 'good for', hozzavalok: 'ingredients', mennyiseg: 'makes',
 }
 
-const MEAL_WORDS: [RegExp, Meal][] = [[/breakfast/i, 'breakfast'], [/lunch/i, 'lunch'], [/dinner/i, 'dinner'], [/snack/i, 'snacks']]
+const MEAL_WORDS: [RegExp, Meal][] = [
+  [/breakfast|reggeli/, 'breakfast'], [/lunch|ebed/, 'lunch'], [/dinner|vacsora/, 'dinner'], [/snack|nasi|uzsonna|tizorai/, 'snacks'],
+]
 const BULLET = /^(?:[-*•–]|\d+[.)])\s+/
-const AMOUNT = /(\d[\d.,]*)\s*(kg|g|grams?|ml|l|lit(?:er|re)s?)\b/i
+const AMOUNT = /(\d[\d.,]*)\s*(kg|dkg|g|grams?|gramm|ml|dl|l|lit(?:er|re)s?)\b/i
+const FLAVOUR_ONLY = 'flavou?r[- ]only|csak [ií]zes[ií]t[őo]?'
+/** "per 100 g" or "100 g-ban". */
+const PER_100 = '(?:per 100\\s*(?:g|ml)|100\\s*(?:g|ml)-(?:ban|ben|ra|onk[ée]nt))\\b'
 
 /** "1,000 g" and "1.000 g" are a thousand, "1.5 kg" and "0,125 g" are decimals. Returns grams as text. */
 function readGrams(text: string): string {
   const match = AMOUNT.exec(text)
   // "100-120 g" has no single answer, so leave it to the person.
   if (!match || /\d\s*[-–]\s*$/.test(text.slice(0, match.index))) return ''
-  const large = /^(kg|l)/i.test(match[2]!)
+  const unit = match[2]!.toLowerCase()
+  const large = /^(kg|l)/.test(unit)
   const typed = match[1]!
   const number = !large && /^[1-9]\d{0,2}([.,]\d{3})+$/.test(typed) ? typed.replace(/[.,]/g, '') : typed.replace(',', '.')
-  const value = Number(number) * (large ? 1000 : 1)
+  const value = Number(number) * (large ? 1000 : unit === 'dl' ? 100 : unit === 'dkg' ? 10 : 1)
   return Number.isFinite(value) && value > 0 ? String(Number(value.toFixed(2))) : ''
 }
 
 /** Reads "kcal 150, protein 10" as well as "150 kcal, 10 g protein". */
 function readNutrients(text: string): TextIngredient['nutrients'] {
-  const list = text.replace(/^[\s|;,(–-]*(per 100\s*(g|ml)\b)?[\s:=]*/i, '')
+  const list = plain(text).replace(new RegExp(`^[\\s|;,(–-]*(${PER_100})?[\\s:=]*`), '')
   const number = '(\\d+(?:[.,]\\d+)?)'
-  const words: Record<NutrientKey, string> = { kcal: 'k?cal(?:ories)?', protein: 'protein', carbs: 'carb(?:ohydrate)?s?', fat: 'fat', salt: 'salt' }
+  const words: Record<NutrientKey, string> = {
+    kcal: '(?:k?cal(?:ories)?|kaloria)', protein: '(?:protein|feherje)', carbs: '(?:carb(?:ohydrate)?s?|szenhidrat)', fat: '(?:fat|zsir)', salt: '(?:salt|so)',
+  }
   const numberFirst = /^\d/.test(list)
   const values = Object.fromEntries(NUTRIENT_KEYS.map((key) => {
     const pattern = numberFirst ? `${number}\\s*g?\\s*(?:of\\s+)?${words[key]}\\b` : `\\b${words[key]}\\s*[:=]?\\s*${number}`
@@ -92,9 +141,9 @@ function readNutrients(text: string): TextIngredient['nutrients'] {
 }
 
 function readIngredient(line: string): TextIngredient | null {
-  const flavourOnly = /flavou?r[- ]only/i.test(line)
-  const whole = line.replace(BULLET, '').replace(/[([]?\s*flavou?r[- ]only\s*[)\]]?/i, '').trim()
-  const split = /\s*(\||[,;(–-]?\s*\bper 100\s*(g|ml)\b)/i.exec(whole)?.index ?? whole.length
+  const flavourOnly = new RegExp(FLAVOUR_ONLY, 'i').test(line)
+  const whole = line.replace(BULLET, '').replace(new RegExp(`[([]?\\s*(?:${FLAVOUR_ONLY})\\s*[)\\]]?`, 'i'), '').trim()
+  const split = new RegExp(`\\s*(\\||[,;(–-]?\\s*\\b${PER_100})`, 'i').exec(whole)?.index ?? whole.length
   const text = whole.slice(0, split)
   // "Name: 200 g" as we asked, or else "200 g name" and "Name 200 g".
   const colon = text.lastIndexOf(':')
@@ -107,10 +156,10 @@ function readIngredient(line: string): TextIngredient | null {
 }
 
 export function readRecipe(text: string): ReadRecipe {
-  const lines = text.replace(/\*\*|__|`/g, '').split(/\r?\n/).map((line) => line.replace(/^[\s#>]+/, '').trim())
-  const starts = lines.flatMap((line, index) => (/^(recipe|homemade)\s*:\s*\S/i.test(line.replace(BULLET, '')) ? [index] : []))
-  if (starts.length === 0) return { ok: false, message: 'No recipe found. The text needs a line like “Recipe: Chicken soup”. Copy the AI’s whole reply.' }
-  if (starts.length > 1) return { ok: false, message: `There are ${starts.length} recipes in this text. Paste them one at a time.` }
+  const lines = text.normalize('NFC').replace(/\*\*|__|`/g, '').split(/\r?\n/).map((line) => line.replace(/^[\s#>]+/, '').trim())
+  const starts = lines.flatMap((line, index) => (/^(recipe|homemade|recept|hazi)\s*:\s*\S/.test(plain(line.replace(BULLET, ''))) ? [index] : []))
+  if (starts.length === 0) return { ok: false, message: tr('No recipe found. The text needs a line like “Recipe: Chicken soup”. Copy the AI’s whole reply.', 'Nem találtam receptet. Kell egy ilyen sor: „Recept: Húsleves”. Az AI teljes válaszát másold be.') }
+  if (starts.length > 1) return { ok: false, message: tr(`There are ${starts.length} recipes in this text. Paste them one at a time.`, `Ebben a szövegben ${starts.length} recept van. Egyszerre csak egyet illessz be.`) }
 
   const fields = new Map<string, string>()
   const ingredients: TextIngredient[] = []
@@ -127,19 +176,20 @@ export function readRecipe(text: string): ReadRecipe {
       const ingredient = readIngredient(line)
       if (ingredient) ingredients.push(ingredient)
     } else {
-      const [, key, value] = /^([a-z ]+?)\s*:\s*(.*)$/i.exec(line.replace(BULLET, '')) ?? []
-      if (key?.toLowerCase() === 'ingredients') {
+      const [, heading, value] = /^([\p{L} ]+?)\s*:\s*(.*)$/u.exec(line.replace(BULLET, '')) ?? []
+      const key = heading && (HEADINGS[plain(heading)] ?? plain(heading))
+      if (key === 'ingredients') {
         inList = true
-        if (value) return { ok: false, message: 'Each ingredient needs its own line under “Ingredients:”.' }
-      } else if (key) fields.set(key.toLowerCase(), value!)
+        if (value) return { ok: false, message: tr('Each ingredient needs its own line under “Ingredients:”.', 'Minden hozzávaló külön sorba kerüljön a „Hozzávalók:” alá.') }
+      } else if (key) fields.set(key, value!)
     }
     gap = false
   }
-  if (ingredients.length === 0) return { ok: false, message: 'No ingredients found. They should be listed under “Ingredients:”, one per line.' }
+  if (ingredients.length === 0) return { ok: false, message: tr('No ingredients found. They should be listed under “Ingredients:”, one per line.', 'Nem találtam hozzávalókat. A „Hozzávalók:” alatt legyenek, soronként egy.') }
 
   const homemade = fields.get('homemade')
   if (homemade) return { ok: true, value: { kind: 'homemade', name: homemade, makes: readGrams(fields.get('makes') ?? ''), ingredients } }
-  const suits = MEAL_WORDS.filter(([word]) => word.test(fields.get('good for') ?? '')).map(([, meal]) => meal)
+  const suits = MEAL_WORDS.filter(([word]) => word.test(plain(fields.get('good for') ?? ''))).map(([, meal]) => meal)
   return {
     ok: true,
     value: {
@@ -150,10 +200,10 @@ export function readRecipe(text: string): ReadRecipe {
   }
 }
 
-const words = (name: string) => name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').split(/[^a-z0-9]+/).filter(Boolean)
+const words = (name: string) => plain(name).split(/[^a-z0-9]+/).filter(Boolean)
 
-/** "Eggs" and "egg", "noodles" and "noodle" become the same. */
-const stem = (word: string) => (word.length > 3 ? word.replace(/e?s$/, '').replace(/e$/, '') : word)
+/** "Eggs" and "egg", "noodles" and "noodle" become the same. Hungarian words end differently, so they stay whole. */
+const stem = (word: string) => (language === 'en' && word.length > 3 ? word.replace(/e?s$/, '').replace(/e$/, '') : word)
 export const sameNameKey = (name: string) => words(name).map(stem).join(' ')
 
 /** Only the same name counts. "Rice" and "Rice, cooked" differ a lot, so a person decides those. */

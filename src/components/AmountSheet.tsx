@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Meal } from '../db/db'
 import { formatKcal } from '../lib/format'
+import { tr } from '../lib/language'
 import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { parseDecimal } from '../lib/numbers'
 import { addTotals, formatAmount, formatSalt, formatSaltOfLimit, type Totals } from '../lib/nutrition'
@@ -9,6 +10,7 @@ import { IngredientTable } from './IngredientTable'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
+import { SAVE_FAILED } from './messages'
 
 interface Props {
   item: Loggable
@@ -47,28 +49,28 @@ export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount,
       onClose()
     } catch {
       setSaving(false)
-      showToast("Couldn't save on this device. Try again.")
+      showToast(SAVE_FAILED)
     }
   }
 
   return (
-    <Sheet title={item.name} detail={item.portionsLeft > 0 ? `${amountLabel('recipe', item.portionsLeft)} left` : undefined} onClose={onClose}>
+    <Sheet title={item.name} detail={item.portionsLeft > 0 ? tr(`${amountLabel('recipe', item.portionsLeft)} left`, `Még ${amountLabel('recipe', item.portionsLeft)} van`) : undefined} onClose={onClose}>
       {item.hasPortion && (
         <div className="stepper">
-          <button className="btn soft" aria-label="Fewer portions" disabled={portions <= 0.5} onClick={() => step(-0.5)}>−</button>
+          <button className="btn soft" aria-label={tr('Fewer portions', 'Kevesebb adag')} disabled={portions <= 0.5} onClick={() => step(-0.5)}>−</button>
           <output>{amountLabel('recipe', portions)}</output>
-          <button className="btn soft" aria-label="More portions" disabled={portions >= 20} onClick={() => step(0.5)}>+</button>
+          <button className="btn soft" aria-label={tr('More portions', 'Több adag')} disabled={portions >= 20} onClick={() => step(0.5)}>+</button>
         </div>
       )}
       {item.kind === 'food' && (
         <TextField
-          label="Amount" unit="g" numeric value={text} onChange={setText}
-          error={amount === null ? 'Enter 1 to 5000 g.' : undefined}
+          label={tr('Amount', 'Mennyiség')} unit="g" numeric value={text} onChange={setText}
+          error={amount === null ? tr('Enter 1 to 5000 g.', '1 és 5000 g közötti szám.') : undefined}
         />
       )}
 
       {canChangeMeal && (
-        <div className="meal-choice" role="group" aria-label="Meal">
+        <div className="meal-choice" role="group" aria-label={tr('Meal', 'Étkezés')}>
           {MEALS.map(({ id, label }) => (
             <button key={id} className="btn soft" aria-pressed={meal === id} onClick={() => setMeal(id)}>
               {label}{meal === id && <span aria-hidden="true"> ✓</span>}
@@ -83,14 +85,14 @@ export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount,
         <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>
         {day && after && (
           <p>
-            After adding: {formatKcal(Math.abs(left))} kcal {left < 0 ? 'over' : 'left'},{' '}
+            {tr('After adding:', 'Utána:')} {formatKcal(Math.abs(left))} kcal {left < 0 ? tr('over', 'túllépés') : tr('left', 'marad')},{' '}
             {formatSaltOfLimit(after.salt, day.saltLimit)}
           </p>
         )}
       </div>
 
       <div className="actions stay">
-        <button className="btn neutral" onClick={onClose}>Cancel</button>
+        <button className="btn neutral" onClick={onClose}>{tr('Cancel', 'Mégse')}</button>
         <button className="btn primary" disabled={amount === null || saving} onClick={add}>{submitLabel}</button>
       </div>
     </Sheet>
