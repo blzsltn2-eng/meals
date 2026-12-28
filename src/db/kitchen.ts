@@ -1,5 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import type { FoodValues, RecipeValues } from '../lib/forms'
+import type { Nutrients } from '../lib/nutrition'
 import { db, type Food, type Recipe } from './db'
 
 /** All foods and recipes. Undefined for a moment while loading. */
@@ -28,6 +29,13 @@ export async function addAiFoods(list: FoodValues[]): Promise<string[]> {
   const foods = list.map((values): Food => ({ ...values, id: crypto.randomUUID(), barcode: null, source: 'ai', createdAt: Date.now() }))
   await db.foods.bulkAdd(foods)
   return foods.map((food) => food.id)
+}
+
+/** Takes over an AI's values for foods you have. They count as unchecked again. All or none. */
+export async function correctFoods(list: { food: Food; per100g: Nutrients }[]): Promise<void> {
+  await db.transaction('rw', db.foods, async () => {
+    for (const { food, per100g } of list) await db.foods.update(food.id, { per100g, source: 'ai' })
+  })
 }
 
 /** Deletes a food unless something is made with it. Returns those names; empty means deleted. */

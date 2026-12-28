@@ -1,12 +1,13 @@
 import { useState } from 'react'
-import type { Food } from '../db/db'
-import { addAiFoods } from '../db/kitchen'
+import type { Food, Recipe } from '../db/db'
+import { addAiFoods, correctFoods } from '../db/kitchen'
 import { isHousehold } from '../lib/defaults'
 import { decimalText, formatNutrient } from '../lib/format'
 import { EMPTY_FOOD, checkFood, checkHomemade, type FoodDraft, type FoodValues, type RecipeDraft } from '../lib/forms'
 import { homemadePer100g, nutrientsAsText } from '../lib/homemade'
 import { compareNames, tr } from '../lib/language'
 import type { Nutrients } from '../lib/nutrition'
+import { correctedDraft, foodChanges, recipeChanges, recipeToCorrect, type Change, type FoodChange } from '../lib/recipeCheck'
 import { arrangeRecipes } from '../lib/recipeList'
 import {
   aiFood, aiInstructions, caloriesLookOff, canAddFood, mergeIngredients, readRecipe, sameFood, sameNameKey, similarFoods, type RecipeText,
@@ -19,18 +20,27 @@ import { SAVE_FAILED } from './messages'
 
 interface Props {
   foods: Map<string, Food>
+  recipes: Recipe[]
   foodCategories: string[]
   onClose: () => void
   /** The normal form opens with these values, so everything can be checked before saving. */
-  onRecipe: (draft: RecipeDraft) => void
+  onRecipe: (draft: RecipeDraft, id?: string) => void
   onHomemade: (draft: FoodDraft) => void
 }
 
 const LEAVE_OUT = 'leave-out'
 const ADD = 'add'
 
+/** A corrected version of a recipe you have, with what it changes. */
+interface Correction {
+  recipe: Recipe
+  draft: RecipeDraft
+  changes: Change[]
+  foods: FoodChange[]
+}
+
 /** Copy instructions to any AI chat, paste its reply, and say which foods it means. */
-export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHomemade }: Props) {
+export function AiRecipeSheet({ foods, recipes, foodCategories, onClose, onRecipe, onHomemade }: Props) {
   const [text, setText] = useState('')
   const [error, setError] = useState<string>()
   const [recipe, setRecipe] = useState<RecipeText>()
@@ -41,6 +51,9 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
   const [saving, setSaving] = useState(false)
   const [search, setSearch] = useState('')
   const [addingFood, setAddingFood] = useState(false)
+  const [correction, setCorrection] = useState<Correction>()
+  /** Foods whose values should change too. */
+  const [accepted, setAccepted] = useState<string[]>([])
 
   const list = [...foods.values()]
 
@@ -98,16 +111,29 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
     if (added.size > 0) showToast(tr(`Added ${added.size} new ${added.size === 1 ? 'food' : 'foods'}.`, `${added.size} új étel hozzáadva.`))
     const idOf = new Map([...added.keys()].map((key, index) => [key, newIds[index]!]))
     const ids = choices.map((id, index) => (id === ADD ? idOf.get(sameNameKey(value.ingredients[index]!.name))! : id))
-    const allFoods = new Map<string, { per100g: Nutrients }>([...foods, ...[...added.values()].map((food, index) => [newIds[index]!, food] as const)])
+    const allFoods = new Map<string, { name: string; per100g: Nutrients }>([...foods, ...[...added.values()].map((food, index) => [newIds[index]!, food] as const)])
 
     const ingredients = mergeIngredients(
       value.ingredients.map(({ grams, flavourOnly }, index) => ({ foodId: ids[index]!, grams, flavourOnly }))
         .filter((item) => item.foodId !== LEAVE_OUT),
     )
     if (value.kind === 'recipe') {
-      onRecipe({
+      const draft: RecipeDraft = {
         name: value.name, category: value.category, portions: value.portions, suits: value.suits,
         ingredients: ingredients.map(({ foodId, grams }) => ({ foodId, grams })),
+      }
+      const old = recipeToCorrect(value, recipes)
+      if (!old) {
+        if (value.code) showToast(tr('The app doesn’t know this ID, so this becomes a new recipe.', 'Az alkalmazás nem ismeri ezt az azonosítót, ezért új recept lesz belőle.'))
+        // Without an ID the form's usual start applies.
+        return onRecipe(draft.suits.length > 0 ? draft : { ...draft, suits: ['lunch', 'dinner'] })
+      }
+      const corrected = correctedDraft(old, draft)
+      setSaving(false)
+      setAccepted([])
+      setCorrection({
+        recipe: old, draft: corrected, foods: foodChanges(value.ingredients, list),
+        changes: recipeChanges(old, corrected, (id) => allFoods.get(id)?.name ?? tr('Deleted food', 'Törölt étel')),
       })
       return
     }
@@ -115,6 +141,57 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
     const checked = checkHomemade(homemade)
     const nutrients = checked.ok ? nutrientsAsText(homemadePer100g(checked.value, allFoods)) : {}
     onHomemade({ ...EMPTY_FOOD, name: value.name, homemade, ...nutrients })
+  }
+
+  async function applyCorrection({ recipe: old, draft, foods: changed }: Correction) {
+    if (saving) return
+    setSaving(true)
+    try {
+      await correctFoods(changed.filter(({ food }) => accepted.includes(food.id)))
+      onRecipe(draft, old.id)
+    } catch {
+      setSaving(false)
+      showToast(SAVE_FAILED)
+    }
+  }
+
+  if (correction) {
+    const { changes, foods: changed } = correction
+    return (
+      <Sheet title={tr('Correct this recipe', 'Recept javítása')} detail={correction.recipe.name} onClose={close}>
+        {changes.length > 0 ? <ChangeList changes={changes} /> : (
+          <p className="muted">{tr('Nothing changes in the recipe itself.', 'Magában a receptben nem változik semmi.')}</p>
+        )}
+        {changed.length > 0 && (
+          <section>
+            <h3 className="label">{tr('Other values per 100 g', 'Eltérő értékek 100 g-ban')}</h3>
+            <p className="small muted">{tr(
+              'Tick a food to use the AI’s values. This changes the food in all your recipes, but not what you already logged. Compare with the label first.',
+              'Pipáld ki az ételt, ha az AI értékeit használnád. Ez minden receptedben megváltoztatja az ételt, a naplódat viszont nem. Előbb vesd össze a címkével.',
+            )}</p>
+            {changed.map(({ food, changes: values }) => (
+              <div key={food.id}>
+                <label className="flavour">
+                  <input
+                    type="checkbox" checked={accepted.includes(food.id)}
+                    onChange={() => setAccepted((now) => (now.includes(food.id) ? now.filter((id) => id !== food.id) : [...now, food.id]))}
+                  />
+                  {food.name}
+                </label>
+                <ChangeList changes={values} />
+              </div>
+            ))}
+          </section>
+        )}
+        <div className="actions">
+          <button type="button" className="btn neutral" onClick={() => { setCorrection(undefined); setRecipe(undefined) }}>{tr('Back', 'Vissza')}</button>
+          <button
+            type="button" className="btn primary" disabled={saving || (changes.length === 0 && accepted.length === 0)}
+            onClick={() => applyCorrection(correction)}
+          >{tr('Continue', 'Tovább')}</button>
+        </div>
+      </Sheet>
+    )
   }
 
   if (recipe && changing !== null) {
@@ -221,5 +298,18 @@ export function AiRecipeSheet({ foods, foodCategories, onClose, onRecipe, onHome
         </div>
       </form>
     </Sheet>
+  )
+}
+
+function ChangeList({ changes }: { changes: Change[] }) {
+  return (
+    <dl className="nutrients">
+      {changes.map(({ label, before, after }, index) => (
+        <div key={index}>
+          <dt>{label}</dt>
+          <dd><span className="muted">{before} → </span>{after}</dd>
+        </div>
+      ))}
+    </dl>
   )
 }

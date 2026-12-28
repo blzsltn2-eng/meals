@@ -24,7 +24,7 @@ interface Block {
   ingredients: TextIngredient[]
 }
 export type RecipeText =
-  | (Block & { kind: 'recipe'; category: string; portions: string; suits: Meal[] })
+  | (Block & { kind: 'recipe'; /** Set when it's a correction of a recipe from the app; then missing lines stay empty. */ code: string | null; category: string; portions: string; suits: Meal[] })
   | (Block & { kind: 'homemade'; makes: string })
 
 export type ReadRecipe = { ok: true; value: RecipeText } | { ok: false; message: string }
@@ -100,7 +100,7 @@ ${names}
 /** Hungarian headings, without accents, and the English ones they stand for. */
 const HEADINGS: Record<string, string> = {
   recept: 'recipe', hazi: 'homemade', kategoria: 'category', adag: 'portions', adagok: 'portions',
-  'mire jo': 'good for', hozzavalok: 'ingredients', mennyiseg: 'makes',
+  'mire jo': 'good for', hozzavalok: 'ingredients', mennyiseg: 'makes', azonosito: 'id',
 }
 
 const MEAL_WORDS: [RegExp, Meal][] = [
@@ -190,12 +190,13 @@ export function readRecipe(text: string): ReadRecipe {
   const homemade = fields.get('homemade')
   if (homemade) return { ok: true, value: { kind: 'homemade', name: homemade, makes: readGrams(fields.get('makes') ?? ''), ingredients } }
   const suits = MEAL_WORDS.filter(([word]) => word.test(plain(fields.get('good for') ?? ''))).map(([, meal]) => meal)
+  const code = /[a-z0-9-]+/.exec(fields.get('id')?.toLowerCase() ?? '')?.[0] ?? null
   return {
     ok: true,
     value: {
-      kind: 'recipe', name: fields.get('recipe')!, category: fields.get('category') ?? '',
+      kind: 'recipe', code, name: fields.get('recipe')!, category: fields.get('category') ?? '',
       portions: /\d+/.exec(fields.get('portions') ?? '')?.[0] ?? '',
-      suits: suits.length > 0 ? suits : ['lunch', 'dinner'], ingredients,
+      suits: suits.length > 0 || code ? suits : ['lunch', 'dinner'], ingredients,
     },
   }
 }

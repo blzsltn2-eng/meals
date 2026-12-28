@@ -29,6 +29,10 @@ export function CheckRecipesSheet({ recipes, foods, onClose }: { recipes: Recipe
         'Includes your recipes and their ingredients, but nothing you logged and nothing about you. An AI can be wrong too, so compare with the label before you change a number.',
         'A receptjeidet és a hozzávalóikat tartalmazza, de a naplódat és a személyes adataidat nem. Az AI is tévedhet, ezért mielőtt átírsz egy számot, vesd össze a címkével.',
       )}</p>
+      <p className="small muted">{tr(
+        'Found a mistake? Ask the AI for the corrected recipe and paste it under “Recipe from an AI”. The app shows what changes, then updates your recipe.',
+        'Hibát talált? Kérd el az AI-tól a javított receptet, és illeszd be a „Recept AI-tól” alatt. Az alkalmazás megmutatja, mi változik, majd frissíti a receptedet.',
+      )}</p>
       <button className="btn neutral" onClick={onClose}>{tr('Close', 'Bezárás')}</button>
     </Sheet>
   )

@@ -112,3 +112,41 @@ test('writes recipes for an AI to check, in the format the app reads back', asyn
   const all = app.recipesToCheck([recipe, { ...recipe, name: 'Alma' }], foods)
   expect(all.indexOf('Recept: Alma')).toBeLessThan(all.indexOf('Recept: Csirkés rizs'))
 })
+
+test('a pasted correction finds its recipe and shows what changes', async () => {
+  const foods = new Map((await app.db.foods.toArray()).map((food) => [food.id, food]))
+  const recipe = {
+    id: '3f2a9c1e-0000-4000-8000-000000000000', name: 'Csirkés rizs', category: 'Egytálétel', portions: 2, portionsLeft: 1, suits: ['lunch' as const], createdAt: 1,
+    ingredients: [{ foodId: 'usda-2646170', grams: 600 }, { foodId: 'usda-2512381', grams: 320 }],
+  }
+  const same = app.readRecipe(app.recipeAsText(recipe, foods))
+  if (!same.ok || same.value.kind !== 'recipe') throw new Error('not read')
+  expect(app.recipeToCorrect(same.value, [recipe])).toBe(recipe)
+  expect(app.recipeToCorrect(same.value, [])).toBeUndefined()
+  // Copied back unchanged, nothing differs, also not through rounding.
+  expect(app.foodChanges(same.value.ingredients, [...foods.values()])).toEqual([])
+
+  const text = app.readRecipe(`Recept: Csirkés rizs
+Azonosító: 3F2A9C1E
+Adagok: 4
+Hozzávalók:
+- Csirkemell, nyers: 500 g | 100 g-ban: kcal 120, fehérje 22,5, szénhidrát 0, zsír 1,9, só ?
+- Olívaolaj: 20 g | 100 g-ban: kcal 9000, fehérje 0, szénhidrát 0, zsír 100, só 0`)
+  if (!text.ok || text.value.kind !== 'recipe') throw new Error('not read')
+  expect(app.recipeToCorrect(text.value, [recipe])).toBe(recipe)
+  const draft = app.correctedDraft(recipe, {
+    ...text.value, ingredients: [{ foodId: 'usda-2646170', grams: '500' }, { foodId: 'usda-171413', grams: '20' }],
+  })
+  expect(draft).toMatchObject({ category: 'Egytálétel', portions: '4', suits: ['lunch'] })
+  expect(app.recipeChanges(recipe, draft, (id) => foods.get(id)!.name)).toEqual([
+    { label: 'Adagok', before: '2', after: '4' },
+    { label: 'Csirkemell, nyers', before: '600 g', after: '500 g' },
+    { label: 'Fehér rizs, száraz', before: '320 g', after: '–' },
+    { label: 'Olívaolaj', before: '–', after: '20 g' },
+  ])
+  // Impossible calories for the oil are ignored, and an unknown salt value doesn't wipe ours.
+  const [change, ...others] = app.foodChanges(text.value.ingredients, [...foods.values()])
+  expect(others).toEqual([])
+  expect(change).toMatchObject({ food: { name: 'Csirkemell, nyers' }, changes: [{ label: 'kcal', before: '112', after: '120' }] })
+  expect(change!.per100g.salt).toBe(foods.get('usda-2646170')!.per100g.salt)
+})

@@ -16,7 +16,7 @@ Good for: lunch, dinner
 Ingredients:
 - Chicken broth: 1000 g
 - Ramen noodles, dry: 180 g`)).toEqual({
-    kind: 'recipe', name: 'Weeknight ramen', category: 'Noodles', portions: '2', suits: ['lunch', 'dinner'],
+    kind: 'recipe', code: null, name: 'Weeknight ramen', category: 'Noodles', portions: '2', suits: ['lunch', 'dinner'],
     ingredients: [
       { name: 'Chicken broth', grams: '1000', flavourOnly: false, nutrients: null },
       { name: 'Ramen noodles, dry', grams: '180', flavourOnly: false, nutrients: null },

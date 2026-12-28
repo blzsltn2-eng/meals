@@ -140,8 +140,8 @@ export function RecipesPage() {
       {open?.kind === 'check' && <CheckRecipesSheet recipes={recipes} foods={foods} onClose={close} />}
       {open?.kind === 'ai' && (
         <AiRecipeSheet
-          foods={foods} foodCategories={categoriesOf(foodList)} onClose={close}
-          onRecipe={(draft) => setOpen({ kind: 'edit-recipe', draft })} onHomemade={(draft) => setOpen({ kind: 'food', draft })}
+          foods={foods} recipes={recipes} foodCategories={categoriesOf(foodList)} onClose={close}
+          onRecipe={(draft, id) => setOpen({ kind: 'edit-recipe', draft, id })} onHomemade={(draft) => setOpen({ kind: 'food', draft })}
         />
       )}
       {open?.kind === 'recipe' && openRecipe && (
