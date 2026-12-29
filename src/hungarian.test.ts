@@ -5,7 +5,7 @@ import { beforeAll, expect, test, vi } from 'vitest'
 const load = async () => ({
   ...(await import('./db/db')), ...(await import('./db/starterFoods')), ...(await import('./db/sport')), ...(await import('./db/translate')),
   ...(await import('./lib/dates')), ...(await import('./lib/defaults')), ...(await import('./lib/format')), ...(await import('./lib/loggable')),
-  ...(await import('./lib/nutrition')), ...(await import('./lib/recipeList')), ...(await import('./lib/recipeText')), ...(await import('./lib/recipeCheck')),
+  ...(await import('./lib/nutrition')), ...(await import('./lib/recipeList')), ...(await import('./lib/recipeText')), ...(await import('./lib/recipeCheck')), ...(await import('./lib/foodNames')),
 })
 let app: Awaited<ReturnType<typeof load>>
 beforeAll(async () => {
@@ -149,4 +149,42 @@ Hozzávalók:
   expect(others).toEqual([])
   expect(change).toMatchObject({ food: { name: 'Csirkemell, nyers' }, changes: [{ label: 'kcal', before: '112', after: '120' }] })
   expect(change!.per100g.salt).toBe(foods.get('usda-2646170')!.per100g.salt)
+})
+
+test('translates the names of foods that did not come with the app', async () => {
+  const base = (await app.db.foods.get('usda-2646170'))!
+  const own = (id: string, name: string) => ({ ...base, id, name, source: 'ai' as const })
+  await app.db.foods.bulkAdd([own('t', 'Turmeric'), own('m', '7 Up'), own('o', 'Olive oil, extra'), own('h', 'Házi húsleves'), own('c', 'Coconut milk')])
+  const totals = { kcal: { known: 1, complete: true } } as never
+  const entry = { date: '2026-12-20', meal: 'lunch' as const, amountLabel: '5 g', totals, fromPrep: 0, createdAt: 1 }
+  await app.db.logEntries.bulkAdd([
+    { ...entry, id: 'n1', item: { kind: 'food', id: 't' }, name: 'Turmeric' },
+    { ...entry, id: 'n2', item: { kind: 'recipe', id: 't' }, name: 'Turmeric' },
+  ])
+  const all = await app.db.foods.toArray()
+  const list = await app.untranslatedFoods(all)
+  const names = list.map((food) => food.name)
+  expect(names).toEqual(expect.arrayContaining(['Turmeric', '7 Up', 'Házi húsleves', 'My banana']))
+  expect(names).not.toContain('Csirkemell, nyers')
+  expect(app.namesToTranslate(list)).toContain('\nTurmeric =\n')
+
+  const found = app.readNames(`Íme a lista:
+
+**turmeric** = Kurkuma
+2. Coconut milk → Kókusztej
+- Olive oil, extra = Olívaolaj
+7 Up = 7 Up
+Házi húsleves =
+Unknown = Ismeretlen
+Csirkemell, nyers = Valami`, list, all)
+  expect(found).toEqual([
+    { id: 't', before: 'Turmeric', after: 'Kurkuma', taken: false },
+    { id: 'c', before: 'Coconut milk', after: 'Kókusztej', taken: false },
+    { id: 'o', before: 'Olive oil, extra', after: 'Olívaolaj', taken: true },
+  ])
+  expect(await app.renameFoods(found.slice(0, 2))).toBe(2)
+  expect(await app.db.foods.get('t')).toEqual({ ...own('t', 'Kurkuma') })
+  expect((await app.db.foods.get('o'))?.name).toBe('Olive oil, extra')
+  expect((await app.db.logEntries.get('n1'))).toMatchObject({ name: 'Kurkuma', totals })
+  expect((await app.db.logEntries.get('n2'))?.name).toBe('Turmeric')
 })

@@ -209,6 +209,12 @@ legend { margin-bottom: 5px; padding: 0; }
 .ingredient > span:first-child { overflow-wrap: anywhere; }
 .flavour { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; min-height: 44px; color: var(--muted); font-size: 0.875rem; font-weight: 500; }
 .flavour input { width: 20px; height: 20px; accent-color: var(--mint); }
+.new-names .flavour { padding: 8px 0; }
+.new-names .flavour + .flavour { border-top: 1px solid var(--neutral); }
+.new-names input { flex: none; }
+.new-names span { min-width: 0; overflow-wrap: anywhere; }
+.new-names strong, .new-names span span { display: block; }
+.new-names strong { color: var(--text); font-size: 1rem; font-weight: 600; }
 .ingredient .field-error { grid-column: 1 / -1; padding-top: 4px; }
 .remove { height: 48px; border: 0; background: none; color: var(--muted); font-size: 1.375rem; }
 .sheet .search { height: 48px; background: var(--soft); }

@@ -6,6 +6,7 @@ import { RecipeSheet } from '../components/RecipeSheet'
 import { Row } from '../components/Row'
 import { AiRecipeSheet } from '../components/AiRecipeSheet'
 import { ScanSheet, type Scanned } from '../components/ScanSheet'
+import { TranslateFoodsSheet } from '../components/TranslateFoodsSheet'
 import { showToast } from '../components/Toast'
 import type { Food, Recipe } from '../db/db'
 import { useKitchen } from '../db/kitchen'
@@ -34,7 +35,7 @@ interface ListRow {
 }
 
 type Open =
-  | { kind: 'recipe' | 'ai' | 'scan' | 'check'; id?: string }
+  | { kind: 'recipe' | 'ai' | 'scan' | 'check' | 'translate'; id?: string }
   | { kind: 'food'; id?: string; draft?: FoodDraft; scanned?: Scanned }
   | { kind: 'edit-recipe'; id?: string; draft?: RecipeDraft }
   | null
@@ -109,6 +110,7 @@ export function RecipesPage() {
         <button className="btn soft accent" onClick={() => setOpen({ kind: 'check' })}>{tr('Check recipes with an AI', 'Receptek ellenőrzése AI-val')}</button>
       )}
       {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'scan' })}>{tr('Scan barcode', 'Vonalkód beolvasása')}</button>}
+      {onFoods && <button className="btn soft accent" onClick={() => setOpen({ kind: 'translate' })}>{tr('Translate names with an AI', 'Nevek fordítása AI-val')}</button>}
 
       {groups.map(({ heading, items }) => (
         <Fragment key={heading}>
@@ -138,6 +140,7 @@ export function RecipesPage() {
         />
       )}
       {open?.kind === 'check' && <CheckRecipesSheet recipes={recipes} foods={foods} onClose={close} />}
+      {open?.kind === 'translate' && <TranslateFoodsSheet foods={foodList} onClose={close} />}
       {open?.kind === 'ai' && (
         <AiRecipeSheet
           foods={foods} recipes={recipes} foodCategories={categoriesOf(foodList)} onClose={close}

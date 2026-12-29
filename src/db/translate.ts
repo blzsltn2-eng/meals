@@ -1,6 +1,6 @@
 import { language, type Language } from '../lib/language'
 import { STARTER_ACTIVITIES } from '../lib/sport'
-import { db } from './db'
+import { db, type Food } from './db'
 import { FOOD_CATEGORIES, starterId } from './starterFoods'
 
 type Names = Record<Language, string>
@@ -36,6 +36,27 @@ export async function translateSaved(): Promise<void> {
     }
     await db.workouts.toCollection().modify(renameSport)
     await db.plannedSport.toCollection().modify(renameSport)
+  })
+}
+
+/** Foods whose name isn't one of ours in the app's language: added by you, an AI or a barcode, or renamed. */
+export async function untranslatedFoods(foods: Food[]): Promise<Food[]> {
+  const { default: list } = await import('./starterFoods.json')
+  const ours = new Map(list.map((food) => [starterId(food.fdcId), language === 'hu' ? food.nameHu : food.name]))
+  return foods.filter((food) => ours.get(food.id) !== food.name)
+}
+
+/** Gives foods another name, also in the log. All or none. Returns how many changed. */
+export async function renameFoods(names: { id: string; before: string; after: string }[]): Promise<number> {
+  const wanted = new Map(names.map((name) => [name.id, name]))
+  return db.transaction('rw', db.foods, db.logEntries, async () => {
+    await db.logEntries.filter(({ item }) => item.kind === 'food' && wanted.has(item.id)).modify((entry) => {
+      const { before, after } = wanted.get(entry.item.id)!
+      if (entry.name === before) entry.name = after
+    })
+    return db.foods.where('id').anyOf([...wanted.keys()]).modify((food) => {
+      food.name = wanted.get(food.id)!.after
+    })
   })
 }
 
