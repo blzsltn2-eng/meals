@@ -7,6 +7,7 @@ import { parseDecimal } from '../lib/numbers'
 import { addTotals, formatAmount, formatSalt, formatSaltOfLimit, type Totals } from '../lib/nutrition'
 import { MEALS } from '../meals'
 import { IngredientTable } from './IngredientTable'
+import { NutrientList } from './NutrientList'
 import { Sheet } from './Sheet'
 import { TextField } from './TextField'
 import { showToast } from './Toast'
@@ -21,12 +22,14 @@ interface Props {
   /** The day so far, to preview what's left. Leave out when planning. */
   day?: { eaten: Totals; budget: number; saltLimit: number }
   submitLabel: string
+  /** For something already logged: shows all its values, and a button to remove it. */
+  logged?: { note?: string; onRemove: () => void }
   onSubmit: (amount: number, meal: Meal) => Promise<void>
   onClose: () => void
 }
 
 /** Choose how much of a food or recipe. Used for logging and for planning. */
-export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount, day, submitLabel, onSubmit, onClose }: Props) {
+export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount, day, submitLabel, logged, onSubmit, onClose }: Props) {
   // Portions for a recipe, grams for a food. Kept as text because grams can be typed.
   const [text, setText] = useState(String(startAmount ?? item.serving))
   const [meal, setMeal] = useState(startMeal)
@@ -81,15 +84,20 @@ export function AmountSheet({ item, meal: startMeal, canChangeMeal, startAmount,
 
       <IngredientTable item={item} portions={amount ?? 0} />
 
+      {logged?.note && <p className="small over">{logged.note}</p>}
+      {logged && (item.ingredients.length === 0 || logged.note) && <NutrientList totals={adding} />}
+
       <div className="muted">
-        <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>
+        {!logged && <p>{formatAmount(adding.kcal, 'kcal')} · {formatSalt(adding.salt)}</p>}
         {day && after && (
           <p>
-            {tr('After adding:', 'Utána:')} {formatKcal(Math.abs(left))} kcal {left < 0 ? tr('over', 'túllépés') : tr('left', 'marad')},{' '}
+            {logged ? tr('This day:', 'Ezen a napon:') : tr('After adding:', 'Utána:')} {formatKcal(Math.abs(left))} kcal {left < 0 ? tr('over', 'túllépés') : tr('left', 'marad')},{' '}
             {formatSaltOfLimit(after.salt, day.saltLimit)}
           </p>
         )}
       </div>
+
+      {logged && <button className="btn danger" onClick={logged.onRemove}>{tr('Remove from this meal', 'Eltávolítás az étkezésből')}</button>}
 
       <div className="actions stay">
         <button className="btn neutral" onClick={onClose}>{tr('Cancel', 'Mégse')}</button>

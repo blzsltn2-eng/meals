@@ -1,4 +1,4 @@
-import type { Food, ItemKind, Meal, Recipe } from '../db/db'
+import type { Food, ItemKind, LogEntry, Meal, Recipe } from '../db/db'
 import { formatNumber } from './format'
 import { compareNames, tr } from './language'
 import { scaleTotals, totalsForGrams, type Totals } from './nutrition'
@@ -58,6 +58,21 @@ export function amountLabel(kind: ItemKind, amount: number): string {
 
 /** The number back out of an amount label in either language: "1.5 portions" or "1,5 adag" -> 1.5. Log entries only keep the label. */
 export const amountFromLabel = (label: string) => Number.parseFloat(label.replace(',', '.'))
+
+/**
+ * A log entry as something you can choose another amount of. It keeps the values from
+ * when it was logged, and `now` (missing if it was deleted) only adds what's in it.
+ */
+export function fromEntry({ item: { kind, id }, name, amountLabel: label, totals }: LogEntry, now: Loggable | undefined): Loggable {
+  const amount = amountFromLabel(label)
+  return {
+    kind, id, category: '', createdAt: 0, serving: kind === 'food' ? 100 : 1, hasPortion: kind === 'recipe', portionsLeft: 0, suits: [], ingredients: [],
+    ...now,
+    name,
+    // Labels are rounded, so a tiny amount can read 0.
+    perUnit: amount > 0 ? scaleTotals(totals, 1 / amount) : now?.perUnit ?? totals,
+  }
+}
 
 /**
  * Picks the quick-add buttons of one meal: what you log most often for that meal,

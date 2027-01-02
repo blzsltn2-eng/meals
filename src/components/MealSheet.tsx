@@ -1,12 +1,10 @@
 import { useState } from 'react'
 import type { LogEntry } from '../db/db'
-import { removeEntry } from '../db/log'
 import { eatPlanned, removePlannedMeal, type PlannedView } from '../db/plan'
 import { tr } from '../lib/language'
 import { amountFromLabel, amountLabel, totalsFor, type Loggable } from '../lib/loggable'
 import { addTotals, formatAmount, shortAmount } from '../lib/nutrition'
 import { FoodResults } from './FoodResults'
-import type { MealItem } from './ItemSheet'
 import { Sheet } from './Sheet'
 import { showToast } from './Toast'
 import { REMOVE_FAILED, SAVE_FAILED } from './messages'
@@ -37,27 +35,18 @@ interface Props {
   items: Loggable[]
   onPick: (item: Loggable) => void
   onScan: () => void
-  /** Tapped something that is already in the meal. */
-  onShow: (shown: MealItem, planned?: PlannedView) => void
+  /** Tapped something planned. */
+  onShow: (planned: PlannedView) => void
+  /** Tapped something logged, to change how much it was. */
+  onEdit: (entry: LogEntry) => void
+  onRemove: (entry: LogEntry) => void
   onClose: () => void
 }
 
-/** One meal of a day: add to it, and see or remove what is in it. */
-export function MealSheet({ title, detail, planning, canEat, entries, planned, quickAdd, items, onPick, onScan, onShow, onClose }: Props) {
+/** One meal of a day: add to it, and see, change or remove what is in it. */
+export function MealSheet({ title, detail, planning, canEat, entries, planned, quickAdd, items, onPick, onScan, onShow, onEdit, onRemove, onClose }: Props) {
   const [search, setSearch] = useState('')
-  const showEntry = ({ name, item: { kind, id }, amountLabel: label, totals }: LogEntry) =>
-    onShow({ name, kind, amount: amountFromLabel(label), totals, item: items.find((item) => item.kind === kind && item.id === id) })
-
   const eaten = addTotals([...entries, ...(planning ? planned : [])].map(({ totals }) => totals))
-
-  async function remove(entry: LogEntry) {
-    try {
-      await removeEntry(entry.id)
-      showToast(entry.fromPrep > 0 ? tr(`Removed ${entry.name}. Its portions are back.`, `Eltávolítva: ${entry.name}. Az adagok visszakerültek.`) : tr(`Removed ${entry.name}.`, `Eltávolítva: ${entry.name}.`))
-    } catch {
-      showToast(REMOVE_FAILED)
-    }
-  }
 
   async function eat(meal: PlannedView) {
     try {
@@ -106,7 +95,7 @@ export function MealSheet({ title, detail, planning, canEat, entries, planned, q
                   <li key={meal.id} className="is-planned">
                     <button
                       className="entry-name"
-                      onClick={() => onShow({ name: meal.loggable.name, kind: meal.item.kind, amount: meal.amount, totals: meal.totals, item: meal.loggable }, meal)}
+                      onClick={() => onShow(meal)}
                     >
                       {meal.loggable.name} ›
                       <span className="muted">{tr('Planned', 'Tervezve')} · {amountLabel(meal.item.kind, meal.amount)} · {formatAmount(meal.totals.kcal, 'kcal')}</span>
@@ -138,9 +127,9 @@ export function MealSheet({ title, detail, planning, canEat, entries, planned, q
                   <ul className="entries">
                     {entries.map((entry) => (
                       <li key={entry.id}>
-                        <button className="entry-name" onClick={() => showEntry(entry)}>{entry.name} ›<span className="muted">{amountLabel(entry.item.kind, amountFromLabel(entry.amountLabel))}</span></button>
+                        <button className="entry-name" onClick={() => onEdit(entry)}>{entry.name} ›<span className="muted">{amountLabel(entry.item.kind, amountFromLabel(entry.amountLabel))}</span></button>
                         <span>{formatAmount(entry.totals.kcal, 'kcal')}</span>
-                        <button className="remove" aria-label={tr(`Remove ${entry.name}`, `${entry.name} eltávolítása`)} onClick={() => remove(entry)}>×</button>
+                        <button className="remove" aria-label={tr(`Remove ${entry.name}`, `${entry.name} eltávolítása`)} onClick={() => onRemove(entry)}>×</button>
                       </li>
                     ))}
                   </ul>

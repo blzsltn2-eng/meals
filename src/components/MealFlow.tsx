@@ -1,27 +1,28 @@
 import { useState } from 'react'
 import type { Food, ItemKind, LogEntry, Meal } from '../db/db'
-import { logItem } from '../db/log'
+import { changeEntry, logItem, removeEntry } from '../db/log'
 import { eatPlanned, planMeal, removePlannedMeal, type PlannedView } from '../db/plan'
 import { longDate } from '../lib/dates'
 import type { FoodDraft } from '../lib/forms'
 import { tr } from '../lib/language'
-import type { Loggable } from '../lib/loggable'
-import type { Totals } from '../lib/nutrition'
+import { amountFromLabel, fromEntry, totalsFor, type Loggable } from '../lib/loggable'
+import { addTotals, sameTotals, type Totals } from '../lib/nutrition'
 import { categoriesOf } from '../lib/recipeList'
 import { addToMeal, mealName } from '../meals'
 import { AmountSheet } from './AmountSheet'
 import { FoodEditor } from './FoodEditor'
-import { ItemSheet, type MealItem } from './ItemSheet'
+import { ItemSheet } from './ItemSheet'
 import { MealSheet } from './MealSheet'
 import { ScanSheet, type Scanned } from './ScanSheet'
 import { showToast } from './Toast'
-import { SAVE_FAILED } from './messages'
+import { REMOVE_FAILED, SAVE_FAILED } from './messages'
 
 type Step =
   | { at: 'meal' | 'scan' }
   | { at: 'new-food'; draft: FoodDraft; scanned: Scanned }
   | { at: 'amount'; kind: ItemKind; id: string; planned?: PlannedView }
-  | { at: 'item'; shown: MealItem; planned?: PlannedView }
+  | { at: 'item'; planned: PlannedView }
+  | { at: 'entry'; entry: LogEntry }
 
 interface Props {
   meal: Meal
@@ -45,6 +46,16 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
   const [step, setStep] = useState<Step>({ at: 'meal' })
   const back = () => setStep({ at: 'meal' })
   const canEat = date <= today
+
+  async function remove(entry: LogEntry) {
+    try {
+      await removeEntry(entry.id)
+      showToast(entry.fromPrep > 0 ? tr(`Removed ${entry.name}. Its portions are back.`, `Eltávolítva: ${entry.name}. Az adagok visszakerültek.`) : tr(`Removed ${entry.name}.`, `Eltávolítva: ${entry.name}.`))
+      back()
+    } catch {
+      showToast(REMOVE_FAILED)
+    }
+  }
 
   async function run(task: () => Promise<unknown>, done: string) {
     try {
@@ -91,17 +102,32 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
       />
     )
   }
+  if (step.at === 'entry') {
+    const { entry } = step
+    const now = items.find((item) => item.kind === entry.item.kind && item.id === entry.item.id)
+    const amount = amountFromLabel(entry.amountLabel)
+    // Logged values never change by themselves, but the recipe may have been edited since.
+    const note = entry.item.kind === 'food' ? undefined
+      : !now ? tr('This recipe was deleted, so its ingredients can’t be shown.', 'Ezt a receptet törölted, ezért a hozzávalói nem láthatók.')
+      : sameTotals(entry.totals, totalsFor(now, amount)) ? undefined
+      : tr('This recipe or its foods changed after you logged it. The table shows it as it is now; the values below are what was logged.', 'A recept vagy a hozzávalói változtak a naplózás óta. A táblázat a mostani állapotot mutatja, alatta a naplózott értékek vannak.')
+    return (
+      <AmountSheet
+        item={fromEntry(entry, now)} meal={entry.meal} canChangeMeal startAmount={amount}
+        // Without this entry, because the new amount is added again.
+        day={day && { ...day, eaten: addTotals(entries.filter((other) => other.id !== entry.id).map(({ totals }) => totals)) }}
+        submitLabel={tr('Save', 'Mentés')} logged={{ note, onRemove: () => remove(entry) }}
+        onSubmit={(newAmount, chosen) => changeEntry(entry.id, newAmount, chosen)} onClose={back}
+      />
+    )
+  }
   if (step.at === 'item') {
     const { planned: plan } = step
     return (
-      <ItemSheet shown={step.shown} onClose={back}>
-        {plan && (
-          <>
-            {canEat && <button className="btn primary" onClick={() => run(() => eatPlanned(plan), tr('Logged.', 'Naplózva.'))}>{tr('I ate this', 'Megettem')}</button>}
-            <button className="btn soft accent" onClick={() => setStep({ at: 'amount', ...plan.item, planned: plan })}>{tr('Change amount or meal', 'Mennyiség vagy étkezés módosítása')}</button>
-            <button className="btn danger" onClick={() => run(() => removePlannedMeal(plan.id), tr('Removed from the plan.', 'Kivéve a tervből.'))}>{tr('Remove from plan', 'Kivétel a tervből')}</button>
-          </>
-        )}
+      <ItemSheet planned={plan} onClose={back}>
+        {canEat && <button className="btn primary" onClick={() => run(() => eatPlanned(plan), tr('Logged.', 'Naplózva.'))}>{tr('I ate this', 'Megettem')}</button>}
+        <button className="btn soft accent" onClick={() => setStep({ at: 'amount', ...plan.item, planned: plan })}>{tr('Change amount or meal', 'Mennyiség vagy étkezés módosítása')}</button>
+        <button className="btn danger" onClick={() => run(() => removePlannedMeal(plan.id), tr('Removed from the plan.', 'Kivéve a tervből.'))}>{tr('Remove from plan', 'Kivétel a tervből')}</button>
       </ItemSheet>
     )
   }
@@ -111,7 +137,7 @@ export function MealFlow({ meal, date, today, adds, entries, planned, quickAdd, 
       entries={entries.filter((entry) => entry.meal === meal)} planned={planned.filter((item) => item.meal === meal)}
       quickAdd={quickAdd[meal]} items={items}
       onPick={({ kind, id }) => setStep({ at: 'amount', kind, id })} onScan={() => setStep({ at: 'scan' })}
-      onShow={(shown, plan) => setStep({ at: 'item', shown, planned: plan })} onClose={onClose}
+      onShow={(plan) => setStep({ at: 'item', planned: plan })} onEdit={(entry) => setStep({ at: 'entry', entry })} onRemove={remove} onClose={onClose}
     />
   )
 }

@@ -1,4 +1,4 @@
-import { amountLabel, totalsFor, type Loggable } from '../lib/loggable'
+import { amountFromLabel, amountLabel, fromEntry, totalsFor, type Loggable } from '../lib/loggable'
 import { db, type Meal } from './db'
 
 /** Logs an amount (portions of a recipe, or grams of a food) and uses up meal-prep portions. */
@@ -22,6 +22,29 @@ export async function logItem(item: Loggable, amount: number, meal: Meal, date: 
       totals: totalsFor(item, amount),
       fromPrep,
       createdAt: Date.now(),
+    })
+  })
+}
+
+/** Changes how much was eaten, or at which meal. The values per gram or portion stay as they were logged. */
+export async function changeEntry(id: string, amount: number, meal: Meal): Promise<void> {
+  await db.transaction('rw', db.logEntries, db.recipes, async () => {
+    const entry = await db.logEntries.get(id)
+    if (!entry) return
+    const before = amountFromLabel(entry.amountLabel)
+    if (amount === before) {
+      await db.logEntries.update(id, { meal })
+      return
+    }
+    // Eating more uses up what is left from meal prep; eating less gives back what the smaller amount didn't use.
+    const recipe = entry.item.kind === 'recipe' ? await db.recipes.get(entry.item.id) : undefined
+    const fromPrep = amount < before
+      ? Math.min(entry.fromPrep, amount)
+      : entry.fromPrep + Math.min(amount - before, recipe?.portionsLeft ?? 0)
+    if (recipe) await db.recipes.update(recipe.id, { portionsLeft: recipe.portionsLeft + entry.fromPrep - fromPrep })
+    await db.logEntries.update(id, {
+      meal, fromPrep, amountLabel: amountLabel(entry.item.kind, amount),
+      totals: before > 0 ? totalsFor(fromEntry(entry, undefined), amount) : entry.totals,
     })
   })
 }

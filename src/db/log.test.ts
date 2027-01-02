@@ -1,9 +1,9 @@
 import 'fake-indexeddb/auto'
 import { beforeEach, expect, test } from 'vitest'
-import { fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
+import { fromFood, fromRecipe, pickQuickAdd, type Loggable } from '../lib/loggable'
 import { db } from './db'
 import { saveFood, saveRecipe } from './kitchen'
-import { logItem, removeEntry } from './log'
+import { changeEntry, logItem, removeEntry } from './log'
 
 beforeEach(() => Promise.all(db.tables.map((table) => table.clear())))
 
@@ -34,6 +34,42 @@ test('eating more than is left gives back only what was there', async () => {
   expect(await left()).toBe(0)
   await removeEntry((await db.logEntries.toArray())[0]!.id)
   expect(await left()).toBe(1)
+})
+
+test('changing a logged amount keeps the logged values and the meal-prep count right', async () => {
+  const item = await chili(3)
+  await logItem(item, 2, 'lunch', '2026-12-22')
+  const entry = async () => (await db.logEntries.toArray())[0]!
+  const { id } = await entry()
+  // The recipe changes afterwards; the entry still counts with 400 kcal a portion.
+  await db.foods.toCollection().modify((food) => { food.per100g.kcal = 999 })
+
+  await changeEntry(id, 1.5, 'dinner')
+  expect(await entry()).toMatchObject({ meal: 'dinner', amountLabel: '1.5 portions', fromPrep: 1.5 })
+  expect((await entry()).totals.kcal.known).toBeCloseTo(600)
+  expect(await left()).toBe(1.5)
+
+  await changeEntry(id, 4, 'dinner') // only 1.5 more were there
+  expect((await entry()).fromPrep).toBe(3)
+  expect(await left()).toBe(0)
+
+  await db.recipes.toCollection().modify({ portionsLeft: 5 }) // cooked again
+  await changeEntry(id, 3.5, 'dinner')
+  expect(await left()).toBe(5)
+  await removeEntry(id)
+  expect(await left()).toBe(8)
+})
+
+test('a logged food can change after it was deleted from the list', async () => {
+  const foodId = await saveFood({ name: 'Milk', category: '', portionGrams: null, homemade: null, atHome: false, per100g: { kcal: 60, protein: 3, carbs: 5, fat: null, salt: 0.1 } })
+  await logItem(fromFood((await db.foods.get(foodId))!), 200, 'snacks', '2026-12-22')
+  await db.foods.clear()
+  const { id } = (await db.logEntries.toArray())[0]!
+  await changeEntry(id, 350, 'snacks')
+  const { totals, amountLabel } = (await db.logEntries.get(id))!
+  expect(amountLabel).toBe('350 g')
+  expect(totals.kcal.known).toBeCloseTo(210)
+  expect(totals.fat.complete).toBe(false)
 })
 
 test('changing a food later leaves logged days alone', async () => {
